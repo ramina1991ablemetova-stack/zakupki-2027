@@ -190,7 +190,10 @@ function renderBudget(){
   document.querySelector('#budget-plan').textContent=formatMoney(plan)+' ₸';
   document.querySelector('#budget-fact').textContent=formatMoney(fact)+' ₸';
   document.querySelector('#budget-difference').textContent=formatMoney(fact-plan)+' ₸';
-  document.querySelector('#budget-execution').textContent=percent(fact,plan).replace(/^\+/,'');
+  const execution=document.querySelector('#budget-execution');
+  execution.textContent=percent(fact,plan).replace(/^\+/,'');
+  execution.classList.toggle('execution-below-plan',plan>0n&&fact<plan);
+  execution.classList.toggle('execution-at-plan',plan>0n&&fact>=plan);
   summary.hidden=false;
   renderBudgetMonths(monthly);
   monthlySection.hidden=false;

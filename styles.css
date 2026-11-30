@@ -45,6 +45,8 @@
 .budget-summary div{padding:14px;background:#f2f8f7;border-radius:8px;overflow-wrap:anywhere}
 .budget-summary dt{color:#5c707b;font-size:.9rem}
 .budget-summary dd{margin:4px 0 0;font-size:1.25rem;font-weight:700}
+#budget-execution.execution-below-plan{color:#a32626}
+#budget-execution.execution-at-plan{color:#217346}
 .budget-legend{display:flex;gap:20px;padding:0;list-style:none}
 .budget-legend li{display:flex;align-items:center;gap:8px}
 .budget-legend li::before{content:"";width:16px;height:16px}
