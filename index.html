@@ -38,4 +38,15 @@
       </table>
     </div>
   </section>
+  <section id="budget-deviations" aria-labelledby="budget-deviations-title" hidden>
+    <h3 id="budget-deviations-title">Отклонения по закупкам</h3>
+    <p id="budget-deviations-empty" role="status" hidden>Отклонений по закупкам нет</p>
+    <div id="budget-deviations-wrap" class="budget-scroll" role="region" aria-label="Отклонения по закупкам" tabindex="0" hidden>
+      <table class="budget-deviations-table">
+        <caption>Отклонения за выбранный период; суммы в тенге без НДС</caption>
+        <thead><tr><th scope="col">Название закупки</th><th scope="col">Раздел</th><th scope="col">План</th><th scope="col">Факт</th><th scope="col">Отклонение, ₸</th><th scope="col">Отклонение, %</th></tr></thead>
+        <tbody id="budget-deviation-rows"></tbody>
+      </table>
+    </div>
+  </section>
 </section></main><dialog id="mode-dialog" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><p>Просмотр доступен без кода. Для редактирования нужен код доступа.</p><div class="mode-actions"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="access-code">Код доступа</label><input id="access-code" type="password" inputmode="numeric" autocomplete="off"><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button type="submit">Войти</button></form><p class="mode-note">Защита демонстрационная и не предотвращает обход проверки.</p></dialog></body></html>

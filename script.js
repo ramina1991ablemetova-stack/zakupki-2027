@@ -154,6 +154,7 @@ document.querySelector('#budget-reset').addEventListener('click',()=>{
 function renderBudget(){
   const summary=document.querySelector('#budget-summary');
   const monthlySection=document.querySelector('#budget-monthly');
+  const deviationsSection=document.querySelector('#budget-deviations');
   const status=document.querySelector('#budget-status');
   let purchases;
   try{
@@ -163,6 +164,7 @@ function renderBudget(){
   }catch{
     summary.hidden=true;
     monthlySection.hidden=true;
+    deviationsSection.hidden=true;
     status.textContent='Данные бюджета недоступны. Не удалось прочитать сохранённые данные.';
     return;
   }
@@ -192,6 +194,37 @@ function renderBudget(){
   summary.hidden=false;
   renderBudgetMonths(monthly);
   monthlySection.hidden=false;
+  renderBudgetDeviations(purchases);
+  deviationsSection.hidden=false;
+}
+
+function renderBudgetDeviations(purchases){
+  const body=document.querySelector('#budget-deviation-rows');
+  const entries=Object.keys(sections).flatMap(section=>purchases.filter(row=>row.section===section))
+    .map((row,index)=>{
+      let plan=0n,fact=0n;
+      for(let month=budgetPeriod.start;month<=budgetPeriod.end;month++){
+        plan+=amount(row,`plan${month}`);
+        fact+=amount(row,`fact${month}`);
+      }
+      const difference=fact-plan;
+      return {row,index,plan,fact,difference,magnitude:difference<0n?-difference:difference};
+    })
+    .filter(entry=>entry.difference!==0n)
+    .sort((a,b)=>a.magnitude===b.magnitude?a.index-b.index:a.magnitude>b.magnitude?-1:1);
+  body.replaceChildren();
+  document.querySelector('#budget-deviations-empty').hidden=entries.length>0;
+  document.querySelector('#budget-deviations-wrap').hidden=entries.length===0;
+  for(const {row,plan,fact,difference} of entries){
+    const tr=body.insertRow();
+    const name=document.createElement('th');
+    name.scope='row';
+    name.textContent=row.name&&row.name.trim()?row.name:'Без названия';
+    tr.append(name);
+    for(const value of [sections[row.section],formatMoney(plan)+' ₸',formatMoney(fact)+' ₸',formatMoney(difference)+' ₸',percent(difference,plan)]){
+      tr.insertCell().textContent=value;
+    }
+  }
 }
 
 function renderBudgetMonths(monthly){

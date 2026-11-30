@@ -62,3 +62,7 @@
 .budget-month-table caption{text-align:left;padding-bottom:8px}
 .budget-month-table th,.budget-month-table td{min-width:0;text-align:right}
 .budget-month-table th:first-child{text-align:left}
+.budget-deviations-table{min-width:860px}
+.budget-deviations-table caption{text-align:left;padding-bottom:8px}
+.budget-deviations-table th,.budget-deviations-table td{min-width:0;text-align:right}
+.budget-deviations-table th:first-child,.budget-deviations-table td:first-of-type{text-align:left}
