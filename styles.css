@@ -66,3 +66,11 @@
 .budget-deviations-table caption{text-align:left;padding-bottom:8px}
 .budget-deviations-table th,.budget-deviations-table td{min-width:0;text-align:right}
 .budget-deviations-table th:first-child,.budget-deviations-table td:first-of-type{text-align:left}
+
+#export-excel {
+  background: #217346;
+}
+
+#export-excel:hover {
+  background: #185C37;
+}
