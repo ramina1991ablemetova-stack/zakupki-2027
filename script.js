@@ -302,6 +302,7 @@ function makeInput(row,key,label,section,money=false){
 function renderSection(section){
   const root=document.querySelector(`#${section}-table`);root.replaceChildren();
   const template=document.querySelector('#purchase-card-template');
+  const monthTemplate=document.querySelector('#purchase-month-template');
   rows.filter(row=>row.section===section).forEach((row,index)=>{
     const card=template.content.firstElementChild.cloneNode(true);
     card.dataset.row=index;
@@ -316,11 +317,24 @@ function renderSection(section){
       caption.textContent=label;
       field.append(wrapper);
     });
-    const table=document.createElement('table');table.className='monthly-table';table.setAttribute('aria-label',`Помесячный план и факт, ${sections[section]}, закупка ${index+1}`);
-    const head=document.createElement('thead'),header=document.createElement('tr'),first=document.createElement('th');first.textContent='Показатель';first.scope='col';header.append(first);
-    months.forEach(month=>{const th=document.createElement('th');th.scope='col';th.textContent=month.slice(0,3);th.title=month;header.append(th);});head.append(header);table.append(head);
-    const body=document.createElement('tbody');
-    [['plan','План'],['fact','Факт'],['diff','Отклонение, ₸'],['percent','Отклонение, %']].forEach(([kind,label])=>{const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);months.forEach((month,i)=>{const td=document.createElement('td');td.dataset.month=month;if(kind==='diff')td.dataset.calc=`diff${i}`;else if(kind==='percent')td.dataset.percent=i;else td.append(makeInput(row,kind+i,`${month} 2027, ${label}, ${sections[section]}, закупка ${index+1}`,section,true));tr.append(td);});body.append(tr);});table.append(body);card.append(table);
+    const monthGroup=card.querySelector('[data-purchase-months]');
+    monthGroup.setAttribute('aria-label',`Помесячный план и факт, ${sections[section]}, закупка ${index+1}`);
+    months.forEach((month,i)=>{
+      const block=monthTemplate.content.firstElementChild.cloneNode(true);
+      block.querySelector('legend').textContent=month;
+      block.querySelector('[data-month-difference]').dataset.calc=`diff${i}`;
+      block.querySelector('[data-month-percent]').dataset.percent=i;
+      for(const field of block.querySelectorAll('[data-month-input]')){
+        const key=field.dataset.monthInput+i;
+        const label=field.querySelector('label');
+        const wrapper=makeInput(row,key,`${month} 2027, ${label.textContent}, ${sections[section]}, закупка ${index+1}`,section,true);
+        const input=wrapper.querySelector('input');
+        input.id=`month-${section}-${index}-${key}`;
+        label.htmlFor=input.id;
+        field.append(wrapper);
+      }
+      monthGroup.append(block);
+    });
     const totals=document.createElement('div');totals.className='row-totals';[['totalPlan','Итого план'],['totalFact','Итого факт'],['balance','Остаток по договору'],['utilization','Освоение договора, %']].forEach(([key,label])=>{const item=document.createElement('div'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=label;if(key==='utilization')strong.dataset.utilization='';else strong.dataset.calc=key;item.append(span,strong);totals.append(item);});card.append(totals);root.append(card);
   });
   const summary=document.createElement('div');summary.className='section-totals';summary.innerHTML='<h4>Итого по разделу</h4><div class="summary-grid"></div>';root.append(summary);refresh(section);

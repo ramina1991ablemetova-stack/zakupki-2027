@@ -73,7 +73,27 @@
           <div class="detail-field" data-detail="category"><label></label></div>
           <div class="detail-field md:col-span-2 lg:col-span-1" data-detail="status"><label></label></div>
         </div>
+        <div class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 md:gap-3 lg:grid-cols-3" data-purchase-months role="group"></div>
       </article>
+    </template>
+    <template id="purchase-month-template">
+      <fieldset class="m-0 min-w-0 rounded-md border border-solid border-[#dde6e7] px-2 pb-2">
+        <legend class="px-1 text-sm font-bold"></legend>
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2 [&_input]:px-1.5! [&_input]:py-1! [&_input]:text-right [&_input]:text-sm! [&_input]:tabular-nums">
+          <div class="min-w-0" data-month-input="plan"><label class="mb-1! text-xs!">План</label></div>
+          <div class="min-w-0" data-month-input="fact"><label class="mb-1! text-xs!">Факт</label></div>
+        </div>
+        <dl class="m-0 mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2 text-xs">
+          <div class="min-w-0">
+            <dt class="font-bold">Отклонение, ₸</dt>
+            <dd class="m-0 tabular-nums [overflow-wrap:anywhere]" data-month-difference></dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="font-bold">Отклонение, %</dt>
+            <dd class="m-0 rounded tabular-nums [overflow-wrap:anywhere] [&.deviation-orange]:bg-[#fff0d6] [&.deviation-orange]:font-bold [&.deviation-orange]:text-[#7a4200] [&.deviation-red]:bg-[#ffe0e0] [&.deviation-red]:font-bold [&.deviation-red]:text-[#8b1919]" data-month-percent></dd>
+          </div>
+        </dl>
+      </fieldset>
     </template>
   </section>
   <section id="history-panel" class="panel history-panel" aria-labelledby="history-title" hidden><h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2><div class="history-filters"><label>Дата <input id="history-date" type="date"></label><label>Название закупки <input id="history-search" type="search"></label></div><p id="history-empty" hidden>Изменений не найдено.</p><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Дата</th><th>Время</th><th>Автор</th><th>Закупка</th><th>Поле</th><th>Было</th><th>Стало</th></tr></thead><tbody id="history-list"></tbody></table></div></section><section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
