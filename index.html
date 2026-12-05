@@ -59,6 +59,22 @@
       </div>
       <div id="regular-table"></div>
     </section>
+    <template id="purchase-card-template">
+      <article class="purchase-card">
+        <h4 class="[overflow-wrap:anywhere]" data-purchase-title></h4>
+        <div class="purchase-details grid-cols-1! sm:grid-cols-2! md:grid-cols-3! lg:grid-cols-5!">
+          <div class="detail-field sm:col-span-2" data-detail="name"><label></label></div>
+          <div class="detail-field" data-detail="contractNumber"><label></label></div>
+          <div class="detail-field md:col-span-2 lg:col-span-1" data-detail="supplier"><label></label></div>
+          <div class="detail-field" data-detail="owner"><label></label></div>
+          <div class="detail-field" data-detail="contractAmount"><label></label></div>
+          <div class="detail-field" data-detail="deviation"><label></label></div>
+          <div class="detail-field" data-detail="material"><label></label></div>
+          <div class="detail-field" data-detail="category"><label></label></div>
+          <div class="detail-field md:col-span-2 lg:col-span-1" data-detail="status"><label></label></div>
+        </div>
+      </article>
+    </template>
   </section>
   <section id="history-panel" class="panel history-panel" aria-labelledby="history-title" hidden><h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2><div class="history-filters"><label>Дата <input id="history-date" type="date"></label><label>Название закупки <input id="history-search" type="search"></label></div><p id="history-empty" hidden>Изменений не найдено.</p><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Дата</th><th>Время</th><th>Автор</th><th>Закупка</th><th>Поле</th><th>Было</th><th>Стало</th></tr></thead><tbody id="history-list"></tbody></table></div></section><section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
   <h2 id="budget-title">Исполнение бюджета за 2027 год</h2>

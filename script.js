@@ -301,11 +301,21 @@ function makeInput(row,key,label,section,money=false){
 }
 function renderSection(section){
   const root=document.querySelector(`#${section}-table`);root.replaceChildren();
+  const template=document.querySelector('#purchase-card-template');
   rows.filter(row=>row.section===section).forEach((row,index)=>{
-    const card=document.createElement('article');card.className='purchase-card';card.dataset.row=index;card.dataset.purchaseId=row.id;
-    const title=document.createElement('h4');title.textContent=`Закупка ${index+1}`;card.append(title);
-    const details=document.createElement('div');details.className='purchase-details';
-    columns.forEach(([key,label])=>{const field=document.createElement('div'),caption=document.createElement('span');field.className='detail-field';caption.textContent=label;field.append(caption,makeInput(row,key,`${label}, ${sections[section]}, закупка ${index+1}`,section,key==='contractAmount'||key==='deviation'));details.append(field);});card.append(details);
+    const card=template.content.firstElementChild.cloneNode(true);
+    card.dataset.row=index;
+    card.dataset.purchaseId=row.id;
+    columns.forEach(([key,label])=>{
+      const field=card.querySelector(`[data-detail="${key}"]`);
+      const caption=field.querySelector('label');
+      const wrapper=makeInput(row,key,`${label}, ${sections[section]}, закупка ${index+1}`,section,key==='contractAmount'||key==='deviation');
+      const input=wrapper.querySelector('input');
+      input.id=`detail-${section}-${index}-${key}`;
+      caption.htmlFor=input.id;
+      caption.textContent=label;
+      field.append(wrapper);
+    });
     const table=document.createElement('table');table.className='monthly-table';table.setAttribute('aria-label',`Помесячный план и факт, ${sections[section]}, закупка ${index+1}`);
     const head=document.createElement('thead'),header=document.createElement('tr'),first=document.createElement('th');first.textContent='Показатель';first.scope='col';header.append(first);
     months.forEach(month=>{const th=document.createElement('th');th.scope='col';th.textContent=month.slice(0,3);th.title=month;header.append(th);});head.append(header);table.append(head);
@@ -317,7 +327,24 @@ function renderSection(section){
 }
 function refresh(section){
   const root=document.querySelector(`#${section}-table`),list=rows.filter(row=>row.section===section);
-  root.querySelectorAll('.purchase-card').forEach(card=>{const row=list[Number(card.dataset.row)];card.querySelectorAll('[data-calc]').forEach(el=>{const n=calculated(row,el.dataset.calc);el.textContent=n===null?'—':formatMoney(n)+' ₸';});card.querySelectorAll('[data-percent]').forEach(el=>{const i=el.dataset.percent,plan=amount(row,'plan'+i);showPercent(el,amount(row,'fact'+i)-plan,plan,true);});showPercent(card.querySelector('[data-utilization]'),calculated(row,'totalFact'),amount(row,'contractAmount'));});
+  for(const card of root.querySelectorAll('.purchase-card')){
+    const index=Number(card.dataset.row);
+    const row=list[index];
+    const name=row.name?.trim();
+    const title=card.querySelector('[data-purchase-title]');
+    const text=name?`Закупка ${index+1}. ${name}`:`Закупка ${index+1}`;
+    if(title.textContent!==text)title.textContent=text;
+    for(const el of card.querySelectorAll('[data-calc]')){
+      const value=calculated(row,el.dataset.calc);
+      el.textContent=value===null?'—':formatMoney(value)+' ₸';
+    }
+    for(const el of card.querySelectorAll('[data-percent]')){
+      const month=el.dataset.percent;
+      const plan=amount(row,'plan'+month);
+      showPercent(el,amount(row,'fact'+month)-plan,plan,true);
+    }
+    showPercent(card.querySelector('[data-utilization]'),calculated(row,'totalFact'),amount(row,'contractAmount'));
+  }
   const grid=root.querySelector('.summary-grid');if(!grid)return;grid.replaceChildren();
   const entries=[['contractAmount','Сумма договоров'],['deviation','Отклонение от суммы договора'],...months.flatMap((month,i)=>[[`plan${i}`,`${month}: план`],[`fact${i}`,`${month}: факт`],[`diff${i}`,`${month}: отклонение`]]),['totalPlan','Итого план'],['totalFact','Итого факт'],['balance','Остаток по договорам']];
   entries.forEach(([key,label])=>{let sum=0n,present=false;list.forEach(row=>{const n=key.startsWith('diff')||['totalPlan','totalFact','balance'].includes(key)?calculated(row,key):amount(row,key);if(n!==null){sum+=n;present=true;}});const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');name.textContent=label;value.textContent=present?formatMoney(sum)+' ₸':'—';item.append(name,value);grid.append(item);});
