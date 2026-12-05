@@ -23,14 +23,15 @@
   </dl>
   <section id="budget-monthly" aria-labelledby="budget-monthly-title" hidden>
     <h3 id="budget-monthly-title">План и факт по месяцам</h3>
+    <p id="budget-scroll-help" class="intro">Если диаграмма или таблица не помещается, прокрутите её вбок. С клавиатуры перейдите к ней клавишей Tab и используйте стрелки ← и →.</p>
     <ul class="budget-legend" aria-label="Легенда диаграммы">
       <li class="budget-plan-key">План</li>
       <li class="budget-fact-key">Факт</li>
     </ul>
-    <div class="budget-scroll" role="region" aria-label="Помесячная диаграмма" tabindex="0">
+    <div class="budget-scroll" role="region" aria-label="Помесячная диаграмма" aria-describedby="budget-scroll-help" tabindex="0">
       <div id="budget-chart" class="budget-chart"></div>
     </div>
-    <div class="budget-scroll" role="region" aria-label="Помесячные суммы" tabindex="0">
+    <div class="budget-scroll" role="region" aria-label="Помесячные суммы" aria-describedby="budget-scroll-help" tabindex="0">
       <table class="budget-month-table">
         <caption>Суммы по месяцам в тенге без НДС</caption>
         <thead><tr><th scope="col">Месяц</th><th scope="col">План</th><th scope="col">Факт</th><th scope="col">Отклонение</th></tr></thead>
@@ -41,7 +42,7 @@
   <section id="budget-deviations" aria-labelledby="budget-deviations-title" hidden>
     <h3 id="budget-deviations-title">Отклонения по закупкам</h3>
     <p id="budget-deviations-empty" role="status" hidden>Отклонений по закупкам нет</p>
-    <div id="budget-deviations-wrap" class="budget-scroll" role="region" aria-label="Отклонения по закупкам" tabindex="0" hidden>
+    <div id="budget-deviations-wrap" class="budget-scroll" role="region" aria-label="Отклонения по закупкам" aria-describedby="budget-scroll-help" tabindex="0" hidden>
       <table class="budget-deviations-table">
         <caption>Отклонения за выбранный период; суммы в тенге без НДС</caption>
         <thead><tr><th scope="col">Название закупки</th><th scope="col">Раздел</th><th scope="col">План</th><th scope="col">Факт</th><th scope="col">Отклонение, ₸</th><th scope="col">Отклонение, %</th></tr></thead>

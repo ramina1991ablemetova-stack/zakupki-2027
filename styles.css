@@ -31,7 +31,7 @@
   color:#182b3a;
   font:inherit;
 }
-.budget-filters select:focus-visible{outline:3px solid #85d6c7;outline-offset:2px}
+.budget-filters :focus-visible,.budget-scroll:focus-visible{outline:3px solid #087b73;outline-offset:2px}
 .budget-filters select[aria-invalid="true"]{border-color:#ad3434}
 .budget-period-error{color:#a32626}
 .budget-period-error:empty{display:none}
@@ -54,8 +54,7 @@
 .budget-legend .budget-fact-key::before,.budget-bars .budget-fact-key{
   background:repeating-linear-gradient(135deg,#315d89 0 4px,#b8d5ef 4px 7px)
 }
-.budget-scroll{overflow-x:auto;margin-top:16px}
-.budget-scroll:focus-visible{outline:3px solid #85d6c7}
+.budget-scroll{max-width:100%;overflow-x:auto;margin-top:16px}
 .budget-chart{display:flex;gap:8px;width:max-content;min-width:100%}
 .budget-month{flex:1 0 76px;text-align:center;font-size:.85rem}
 .budget-bars{display:flex;justify-content:center;align-items:flex-end;gap:4px;height:160px;border-bottom:1px solid #aabdc1}
@@ -68,6 +67,14 @@
 .budget-deviations-table caption{text-align:left;padding-bottom:8px}
 .budget-deviations-table th,.budget-deviations-table td{min-width:0;text-align:right}
 .budget-deviations-table th:first-child,.budget-deviations-table td:first-of-type{text-align:left}
+
+@media(max-width:480px){
+  .panel.budget-panel{padding:16px}
+  .budget-filters{grid-template-columns:minmax(0,1fr)}
+  .budget-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .budget-summary div{padding:10px}
+  .budget-summary dd{font-size:1.1rem}
+}
 
 #export-excel {
   background: #217346;
