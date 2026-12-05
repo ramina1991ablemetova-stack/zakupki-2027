@@ -51,13 +51,36 @@ function makeWorkbook(saved){
 document.querySelector('#export-excel').addEventListener('click',()=>{try{if(!readable)throw new Error();const saved=JSON.parse(localStorage.getItem(storageKey)||'[]'),file=makeWorkbook(saved),url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download='График закупок 2027.xlsx';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{message.textContent='Не удалось сформировать файл Excel. Проверьте сохранённые данные и повторите попытку.';}});
 let rows=[],readable=true;
 let mode='view',author='';
+const localRows=new Set();
+const drafts=new Map();
+const inputVersions=new WeakMap();
+const conflictList=document.createElement('div');
+message.after(conflictList);
 function parseMoney(value,signed=false){const v=value.trim().replace(/\s*₸$/,'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.');if(!(signed?/^-?\d+(?:\.\d{1,2})?$/:/^\d+(?:\.\d{1,2})?$/).test(v))return null;const neg=v.startsWith('-'),[whole,fraction='']=(neg?v.slice(1):v).split('.');const n=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));return neg?-n:n;}
 function formatMoney(value){const n=BigInt(value),neg=n<0n,a=neg?-n:n;return `${neg?'-':''}${(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')},${(a%100n).toString().padStart(2,'0')}`;}
 function amount(row,key){return typeof row[key]==='string'&&/^-?\d+$/.test(row[key])?BigInt(row[key]):0n;}
 function calculated(row,key){if(key.startsWith('diff')){const i=key.slice(4);return amount(row,'fact'+i)-amount(row,'plan'+i);}const plan=months.reduce((sum,_,i)=>sum+amount(row,'plan'+i),0n),fact=months.reduce((sum,_,i)=>sum+amount(row,'fact'+i),0n);if(key==='totalPlan')return plan;if(key==='totalFact')return fact;return row.contractAmount?amount(row,'contractAmount')-fact:null;}
 function percent(numerator,denominator){if(denominator<=0n)return '—';const negative=numerator<0n,n=negative?-numerator:numerator,rounded=(n*10000n+denominator/2n)/denominator;return `${rounded===0n?'':negative?'-':'+'}${rounded/100n},${(rounded%100n).toString().padStart(2,'0')} %`;}
 function showPercent(el,numerator,denominator,indicate=false){el.textContent=percent(numerator,denominator);el.classList.remove('deviation-orange','deviation-red');el.removeAttribute('title');if(indicate&&denominator>0n){const magnitude=numerator<0n?-numerator:numerator;if(magnitude*5n>=denominator){el.classList.add('deviation-red');const warning=document.createElement('span');warning.className='percent-warning';warning.textContent='Отклонение 20 % и более';el.append(warning);}else if(magnitude*10n>=denominator)el.classList.add('deviation-orange');}}
-function persist(){if(!readable)return false;try{localStorage.setItem(storageKey,JSON.stringify(rows));message.textContent=document.querySelector('input[aria-invalid="true"]')?'Исправьте выделенные денежные значения: они пока не сохранены.':'';return true;}catch{message.textContent='Не удалось сохранить изменения. Измените ячейку ещё раз, чтобы повторить сохранение.';return false;}}
+function newRowId(){
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
+}
+async function writeRows(change){
+  return navigator.locks.request(storageKey,()=>{
+    if(!readable)throw new Error('Storage is unreadable');
+    const saved=readSavedRows();
+    if(change(saved))localStorage.setItem(storageKey,JSON.stringify(saved));
+    return saved;
+  });
+}
+function showSaveError(){
+  message.textContent='Не удалось сохранить изменения. Измените ячейку ещё раз, чтобы повторить сохранение.';
+}
+function updateInputMessage(){
+  if(readable)message.textContent=[...drafts.values()].some(draft=>draft.invalid)
+    ?'Введите сумму с не более чем двумя знаками после запятой. План, факт и сумма договора не могут быть отрицательными.'
+    :'';
+}
 function shownValue(value,money){return value===''?'Пусто':money?formatMoney(value)+' ₸':value;}
 function historyInfo(entry){return `Автор: ${entry.author}; дата и время: ${new Date(entry.time).toLocaleString('ru-RU')}; прежнее значение: ${shownValue(entry.old,entry.money)}`;}
 function updateMarker(wrapper,row,key){const input=wrapper.querySelector('input');input.classList.toggle('changed-cell',(row.history||[]).some(item=>item.key===key));}
@@ -65,22 +88,215 @@ function renderHistory(){const root=document.querySelector('#history-list'),date
 function isEmptyPurchase(row){
   return columns.every(([key])=>!row[key])&&monthKeys.every(key=>!row[key])&&!row.amount&&!row.need;
 }
-function addEmptyRows(){for(const section of Object.keys(sections))if(!rows.some(row=>row.section===section&&isEmptyPurchase(row)))rows.push({section});}
+function addEmptyRows(){
+  for(const section of Object.keys(sections)){
+    if(rows.some(row=>row.section===section&&isEmptyPurchase(row)))continue;
+    const id=newRowId();
+    localRows.add(id);
+    rows.push({id,section});
+  }
+}
 function updateTotal(){const sum=rows.reduce((n,row)=>n+(typeof row.amount==='string'&&/^\d+$/.test(row.amount)?BigInt(row.amount):0n),0n);document.querySelector('#total').textContent=`${formatMoney(sum)} ₸`;}
+function draftKey(id,key){return `${id}:${key}`;}
+function fieldValue(row,key){return row[key]??'';}
+function fieldRevision(row,key){return row.history?.findLast(entry=>entry.key===key)?.editId;}
+function fieldVersion(row,key){return {expected:fieldValue(row,key),revision:fieldRevision(row,key)};}
+
+function syncSavedRows(saved){
+  const previous=rows;
+  const savedIds=new Set(saved.map(row=>row.id));
+  for(const id of savedIds)localRows.delete(id);
+  rows=[...saved,...previous.filter(row=>localRows.has(row.id))];
+  addEmptyRows();
+  updateTotal();
+  for(const section of Object.keys(sections)){
+    const root=document.querySelector(`#${section}-table`);
+    const cards=[...root.querySelectorAll('.purchase-card')];
+    const sectionRows=rows.filter(row=>row.section===section);
+    if(cards.length!==sectionRows.length||cards.some((card,index)=>card.dataset.purchaseId!==sectionRows[index].id)){
+      const active=document.activeElement;
+      if(!root.contains(active)||!active.dataset.field){renderSection(section);continue;}
+      const id=active.closest('.purchase-card').dataset.purchaseId;
+      const {field}=active.dataset;
+      const {selectionStart,selectionEnd}=active;
+      renderSection(section);
+      const next=[...root.querySelectorAll('.purchase-card')].find(card=>card.dataset.purchaseId===id)?.querySelector(`input[data-field="${field}"]`);
+      next?.focus({preventScroll:true});
+      next?.setSelectionRange(selectionStart,selectionEnd);
+      continue;
+    }
+    cards.forEach((card,index)=>{
+      const row=sectionRows[index];
+      for(const input of card.querySelectorAll('input[data-field]')){
+        const key=input.dataset.field;
+        if(input!==document.activeElement&&!drafts.has(draftKey(row.id,key))){
+          const value=fieldValue(row,key);
+          input.value=input.inputMode==='decimal'&&value?formatMoney(value)+' ₸':value;
+          input.removeAttribute('aria-invalid');
+          inputVersions.set(input,fieldVersion(row,key));
+        }
+        updateMarker(input.parentElement,row,key);
+      }
+    });
+    refresh(section);
+  }
+  renderHistory();
+  if(!document.querySelector('#budget-panel').hidden)renderBudget();
+}
+
+function renderConflicts(){
+  conflictList.replaceChildren();
+  for(const draft of drafts.values()){
+    if(!draft.conflict)continue;
+    const entry=document.createElement('div');
+    const notice=document.createElement('p');
+    notice.setAttribute('role','alert');
+    notice.textContent=`Другая вкладка изменила поле «${draft.label}». Сохранено: ${shownValue(draft.expected,draft.money)}. Ваш ввод остался в поле.`;
+    const apply=document.createElement('button');
+    apply.type='button';
+    apply.textContent='Сохранить мой вариант';
+    apply.disabled=mode!=='edit'||draft.saving;
+    apply.addEventListener('click',()=>{
+      if(mode!=='edit'||draft.invalid||draft.saving)return;
+      saveDraft(draft,{value:draft.value,editor:author});
+    });
+    const discard=document.createElement('button');
+    discard.type='button';
+    discard.className='secondary';
+    discard.textContent='Оставить сохранённое';
+    discard.disabled=draft.saving;
+    discard.addEventListener('click',()=>{
+      try{
+        const saved=readSavedRows();
+        drafts.delete(draftKey(draft.id,draft.key));
+        syncSavedRows(saved);
+        renderConflicts();
+        updateInputMessage();
+      }catch{showSaveError();}
+    });
+    entry.append(notice,apply,discard);
+    conflictList.append(entry);
+  }
+}
+
+async function saveDraft(draft,edit=draft.queue.shift()){
+  draft.saving=true;
+  const resolving=draft.conflict;
+  if(resolving)renderConflicts();
+  const token=draftKey(draft.id,draft.key);
+  let committed=false;
+  try{
+    const saved=await writeRows(records=>{
+      const {id,key,section}=draft;
+      const {value,editor}=edit;
+      let row=records.find(item=>item.id===id);
+      if(!row){
+        if(!localRows.has(id))throw new Error('Purchase no longer exists');
+        row={id,section};
+      }
+      const old=fieldValue(row,key);
+      const revision=fieldRevision(row,key);
+      if(old===value){committed=true;return false;}
+      if(old!==draft.expected||revision!==draft.revision){
+        draft.expected=old;
+        draft.revision=revision;
+        draft.conflict=true;
+        draft.queue.length=0;
+        return false;
+      }
+      if(!records.includes(row))records.push(row);
+      row[key]=value;
+      row.history||=[];
+      const number=records.filter(item=>item.section===section).indexOf(row)+1;
+      row.history.push({
+        editId:newRowId(),
+        key,
+        label:draft.label,
+        purchase:row.name||`Закупка ${number} (${sections[section]})`,
+        author:editor,
+        time:new Date().toISOString(),
+        old,
+        new:value,
+        money:draft.money
+      });
+      committed=true;
+      return true;
+    });
+    if(committed){
+      const version=fieldVersion(saved.find(row=>row.id===draft.id)??{},draft.key);
+      Object.assign(draft,version,{conflict:false});
+      if(!draft.invalid&&!draft.queue.length&&draft.value===edit.value)drafts.delete(token);
+      const active=document.activeElement;
+      if(active.dataset.field===draft.key&&active.closest('.purchase-card')?.dataset.purchaseId===draft.id)inputVersions.set(active,version);
+    }
+    syncSavedRows(saved);
+    updateInputMessage();
+  }catch{
+    committed=false;
+    draft.queue.length=0;
+    if(!draft.conflict&&!draft.invalid)drafts.delete(token);
+    showSaveError();
+  }finally{
+    draft.saving=false;
+    if(resolving||draft.conflict)renderConflicts();
+  }
+  if(committed&&draft.queue.length)saveDraft(draft);
+}
 function makeInput(row,key,label,section,money=false){
-  const wrapper=document.createElement('div');wrapper.className='input-wrap';const input=document.createElement('input');input.type='text';input.autocomplete='off';input.readOnly=mode!=='edit';input.setAttribute('aria-label',label);if(money)input.inputMode='decimal';input.value=money&&row[key]?formatMoney(row[key])+' ₸':row[key]||'';wrapper.append(input);updateMarker(wrapper,row,key);
+  const {id}=row;
+  const token=draftKey(id,key);
+  const wrapper=document.createElement('div');
+  wrapper.className='input-wrap';
+  const input=document.createElement('input');
+  input.type='text';
+  input.autocomplete='off';
+  input.readOnly=mode!=='edit';
+  input.dataset.field=key;
+  input.setAttribute('aria-label',label);
+  if(money)input.inputMode='decimal';
+  input.value=money&&row[key]?formatMoney(row[key])+' ₸':fieldValue(row,key);
+  wrapper.append(input);
+  updateMarker(wrapper,row,key);
+  inputVersions.set(input,fieldVersion(row,key));
+  const existing=drafts.get(token);
+  if(existing){
+    input.value=existing.raw;
+    if(existing.invalid)input.setAttribute('aria-invalid','true');
+  }
   input.addEventListener('input',()=>{
-    if(mode!=='edit')return;const old=row[key]||'';let next=input.value;
-    if(money){const value=next.trim()?parseMoney(next,key==='deviation'):0n;if(value===null){input.setAttribute('aria-invalid','true');message.textContent='Введите сумму с не более чем двумя знаками после запятой. План, факт и сумма договора не могут быть отрицательными.';return;}input.removeAttribute('aria-invalid');next=next.trim()?value.toString():'';}
-    row[key]=next;if(old!==next){row.history||=[];row.history.push({key,label,purchase:row.name||`Закупка ${rows.filter(r=>r.section===section).indexOf(row)+1} (${sections[section]})`,author,time:new Date().toISOString(),old,new:next,money});if(persist()){updateMarker(wrapper,row,key);renderHistory();}else{row.history.pop();row[key]=old;return;}}else persist();
-    refresh(section);const before=rows.length;addEmptyRows();if(rows.length!==before){persist();const start=input.selectionStart,end=input.selectionEnd;const inputs=[...document.querySelectorAll(`#${section}-table input`)];const index=inputs.indexOf(input);const invalid=inputs.map((el,i)=>({el,i})).filter(x=>x.el.getAttribute('aria-invalid')==='true').map(x=>({i:x.i,value:x.el.value}));renderSection(section);const nextInputs=document.querySelectorAll(`#${section}-table input`);invalid.forEach(x=>{if(nextInputs[x.i]){nextInputs[x.i].value=x.value;nextInputs[x.i].setAttribute('aria-invalid','true');}});if(nextInputs[index]){nextInputs[index].focus();if(start!==null)nextInputs[index].setSelectionRange(start,end);}}
+    if(mode!=='edit')return;
+    const draft=drafts.get(token)??{id,key,label,section,money,queue:[],...inputVersions.get(input)};
+    draft.raw=input.value;
+    const value=money?(draft.raw.trim()?parseMoney(draft.raw,key==='deviation')?.toString():''):draft.raw;
+    draft.invalid=value===undefined;
+    draft.value=value;
+    if(draft.invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
+    drafts.set(token,draft);
+    updateInputMessage();
+    if(!draft.invalid&&!draft.conflict){
+      draft.queue.push({value,editor:author});
+      if(!draft.saving)saveDraft(draft);
+    }
   });
-  if(money){input.addEventListener('focus',()=>{if(!input.readOnly&&input.getAttribute('aria-invalid')!=='true'&&row[key])input.value=formatMoney(row[key]);});input.addEventListener('blur',()=>{if(input.getAttribute('aria-invalid')!=='true'&&row[key])input.value=formatMoney(row[key])+' ₸';});}return wrapper;
+  input.addEventListener('focus',()=>{
+    if(drafts.has(token))return;
+    const current=rows.find(item=>item.id===id);
+    const value=fieldValue(current,key);
+    inputVersions.set(input,fieldVersion(current,key));
+    input.value=money&&value?formatMoney(value)+(input.readOnly?' ₸':''):value;
+  });
+  input.addEventListener('blur',()=>{
+    if(drafts.has(token))return;
+    const current=rows.find(item=>item.id===id);
+    const value=fieldValue(current,key);
+    input.value=money&&value?formatMoney(value)+' ₸':value;
+  });
+  return wrapper;
 }
 function renderSection(section){
   const root=document.querySelector(`#${section}-table`);root.replaceChildren();
   rows.filter(row=>row.section===section).forEach((row,index)=>{
-    const card=document.createElement('article');card.className='purchase-card';card.dataset.row=index;
+    const card=document.createElement('article');card.className='purchase-card';card.dataset.row=index;card.dataset.purchaseId=row.id;
     const title=document.createElement('h4');title.textContent=`Закупка ${index+1}`;card.append(title);
     const details=document.createElement('div');details.className='purchase-details';
     columns.forEach(([key,label])=>{const field=document.createElement('div'),caption=document.createElement('span');field.className='detail-field';caption.textContent=label;field.append(caption,makeInput(row,key,`${label}, ${sections[section]}, закупка ${index+1}`,section,key==='contractAmount'||key==='deviation'));details.append(field);});card.append(details);
@@ -107,13 +323,17 @@ function readSavedRows(){
   const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
   if(!Array.isArray(saved)||!saved.every(row=>
     row&&typeof row==='object'&&!Array.isArray(row)&&
+    (row.id===undefined||(typeof row.id==='string'&&row.id.length>0))&&
     (row.section===undefined||Object.hasOwn(sections,row.section))&&
     columns.every(([key])=>row[key]===undefined||typeof row[key]==='string')&&
     ['contractAmount','deviation'].every(key=>!row[key]||/^-?\d+$/.test(row[key]))&&
     (row.amount===undefined||(typeof row.amount==='string'&&/^\d+$/.test(row.amount)))&&
     monthKeys.every(key=>row[key]===undefined||row[key]===''||(typeof row[key]==='string'&&/^\d+$/.test(row[key])))
   ))throw new Error('Invalid data');
-  return saved.map(row=>({...row,section:row.section||'priority'}));
+  // Legacy rows retain their original storage position until a write assigns IDs.
+  const identified=saved.map((row,index)=>({...row,id:row.id??`legacy-${index}`,section:row.section||'priority'}));
+  if(new Set(identified.map(row=>row.id)).size!==identified.length)throw new Error('Duplicate purchase IDs');
+  return identified;
 }
 
 const budgetFilters=document.querySelector('#budget-filters');
@@ -275,7 +495,14 @@ try{rows=readSavedRows();}catch{readable=false;message.textContent='Не уда�
 addEmptyRows();updateTotal();Object.keys(sections).forEach(section=>{
   const container=document.querySelector(`#${section}-table`);
   const button=document.createElement('button');button.type='button';button.className='add-purchase';button.textContent='+ Добавить закупку';
-  button.disabled=mode!=='edit';button.addEventListener('click',()=>{if(mode!=='edit')return;rows.push({section});persist();renderSection(section);});
+  button.disabled=mode!=='edit';button.addEventListener('click',async()=>{
+    if(mode!=='edit')return;
+    try{
+      const saved=await writeRows(records=>{records.push({id:newRowId(),section});return true;});
+      syncSavedRows(saved);
+      updateInputMessage();
+    }catch{showSaveError();}
+  });
   container.before(button);renderSection(section);
 });
 renderHistory();
@@ -290,11 +517,31 @@ tabs.forEach(button=>button.addEventListener('click',()=>{
   if(button.id==='tab-budget')renderBudget();
 }));
 const modeDialog=document.querySelector('#mode-dialog'),accessForm=document.querySelector('#access-form'),accessCode=document.querySelector('#access-code'),accessError=document.querySelector('#access-error'),switchButton=document.querySelector('#switch-mode');
-function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});accessCode.value='';accessError.textContent='';modeDialog.close();}
+function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});renderConflicts();accessCode.value='';accessError.textContent='';modeDialog.close();}
 function openModeDialog(){accessForm.hidden=true;accessCode.value='';accessError.textContent='';modeDialog.showModal();}
 document.querySelector('#view-mode').addEventListener('click',()=>setMode('view'));
 document.querySelector('#edit-mode').addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';accessCode.focus();});
-accessForm.addEventListener('submit',event=>{event.preventDefault();if(accessCode.value!=='1991'){accessError.textContent='Доступ запрещён';accessCode.value='';accessCode.focus();return;}const name=document.querySelector('#author-name').value.trim();if(!name){accessError.textContent='Укажите имя автора.';document.querySelector('#author-name').focus();return;}author=name;setMode('edit');});
+accessForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(accessCode.value!=='1991'){
+    accessError.textContent='Доступ запрещён';
+    accessCode.value='';
+    accessCode.focus();
+    return;
+  }
+  const name=document.querySelector('#author-name').value.trim();
+  if(!name){
+    accessError.textContent='Укажите имя автора.';
+    document.querySelector('#author-name').focus();
+    return;
+  }
+  if(!navigator.locks?.request){
+    accessError.textContent='Браузер не поддерживает безопасное сохранение в нескольких вкладках. Выберите просмотр или откройте страницу в браузере с поддержкой Web Locks.';
+    return;
+  }
+  author=name;
+  setMode('edit');
+});
 switchButton.addEventListener('click',openModeDialog);
 modeDialog.addEventListener('cancel',event=>event.preventDefault());
 openModeDialog();
