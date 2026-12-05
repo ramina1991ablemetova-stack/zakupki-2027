@@ -96,7 +96,42 @@
       </fieldset>
     </template>
   </section>
-  <section id="history-panel" class="panel history-panel" aria-labelledby="history-title" hidden><h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2><div class="history-filters"><label>Дата <input id="history-date" type="date"></label><label>Название закупки <input id="history-search" type="search"></label></div><p id="history-empty" hidden>Изменений не найдено.</p><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Дата</th><th>Время</th><th>Автор</th><th>Закупка</th><th>Поле</th><th>Было</th><th>Стало</th></tr></thead><tbody id="history-list"></tbody></table></div></section><section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
+  <section id="history-panel" class="panel history-panel px-3! sm:px-4! lg:px-6!" aria-labelledby="history-title" hidden>
+    <h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2>
+    <div class="history-filters mb-4 grid! grid-cols-1 sm:grid-cols-2 md:gap-4! lg:max-w-3xl">
+      <label class="min-w-0">Дата <input id="history-date" type="date"></label>
+      <label class="min-w-0">Название закупки <input id="history-search" type="search"></label>
+    </div>
+    <p id="history-empty" hidden>Изменений не найдено.</p>
+    <div class="history-table-wrap max-w-full overscroll-x-contain focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#087b73]" role="region" aria-label="Записи журнала изменений" tabindex="0">
+      <table class="history-table block min-w-0! lg:table lg:table-fixed [&_th]:min-w-0!" role="table">
+        <thead class="sr-only lg:not-sr-only" role="rowgroup">
+          <tr role="row">
+            <th class="lg:w-[10%]" scope="col" role="columnheader">Дата</th>
+            <th class="lg:w-[10%]" scope="col" role="columnheader">Время</th>
+            <th class="lg:w-[12%]" scope="col" role="columnheader">Автор</th>
+            <th class="lg:w-[24%]" scope="col" role="columnheader">Закупка</th>
+            <th class="lg:w-[16%]" scope="col" role="columnheader">Поле</th>
+            <th class="lg:w-[14%]" scope="col" role="columnheader">Было</th>
+            <th class="lg:w-[14%]" scope="col" role="columnheader">Стало</th>
+          </tr>
+        </thead>
+        <tbody id="history-list" class="grid gap-3 lg:table-row-group" role="rowgroup"></tbody>
+      </table>
+    </div>
+    <template id="history-entry-template">
+      <tr class="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-solid border-[#dde6e7] p-3 text-sm leading-snug sm:grid-cols-6 lg:table-row lg:border-0 lg:p-0 [&_td]:block! [&_td]:min-w-0! [&_td]:border-0! [&_td:not(.history-old,.history-new)]:p-0! lg:[&_td]:table-cell! lg:[&_td]:border-b! lg:[&_td:not(.history-old,.history-new)]:p-3!" role="row">
+        <td class="sm:col-span-2" role="cell"><span class="block text-xs font-bold text-[#5c707b] lg:hidden" aria-hidden="true">Дата</span><span data-history-value></span></td>
+        <td class="sm:col-span-2" role="cell"><span class="block text-xs font-bold text-[#5c707b] lg:hidden" aria-hidden="true">Время</span><span data-history-value></span></td>
+        <td class="col-span-2" role="cell"><span class="block text-xs font-bold text-[#5c707b] lg:hidden" aria-hidden="true">Автор</span><span data-history-value></span></td>
+        <td class="col-span-full" role="cell"><span class="block text-xs font-bold text-[#5c707b] lg:hidden" aria-hidden="true">Закупка</span><span data-history-value></span></td>
+        <td class="col-span-full" role="cell"><span class="block text-xs font-bold text-[#5c707b] lg:hidden" aria-hidden="true">Поле</span><span data-history-value></span></td>
+        <td class="history-old rounded-md! p-2! sm:col-span-3 lg:rounded-none! lg:p-3!" role="cell"><span class="block text-xs font-bold lg:hidden" aria-hidden="true">Было</span><span data-history-value></span></td>
+        <td class="history-new rounded-md! p-2! sm:col-span-3 lg:rounded-none! lg:p-3!" role="cell"><span class="block text-xs font-bold lg:hidden" aria-hidden="true">Стало</span><span data-history-value></span></td>
+      </tr>
+    </template>
+  </section>
+  <section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
   <h2 id="budget-title">Исполнение бюджета за 2027 год</h2>
   <p class="intro">Оба раздела закупок. Суммы в тенге без НДС.</p>
   <form id="budget-filters" class="budget-filters grid-cols-1! sm:grid-cols-2! md:gap-4! lg:grid-cols-4!" aria-label="Фильтры исполнения бюджета" autocomplete="off">

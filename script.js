@@ -84,7 +84,26 @@ function updateInputMessage(){
 function shownValue(value,money){return value===''?'Пусто':money?formatMoney(value)+' ₸':value;}
 function historyInfo(entry){return `Автор: ${entry.author}; дата и время: ${new Date(entry.time).toLocaleString('ru-RU')}; прежнее значение: ${shownValue(entry.old,entry.money)}`;}
 function updateMarker(wrapper,row,key){const input=wrapper.querySelector('input');input.classList.toggle('changed-cell',(row.history||[]).some(item=>item.key===key));}
-function renderHistory(){const root=document.querySelector('#history-list'),dateFilter=document.querySelector('#history-date').value,search=document.querySelector('#history-search').value.trim().toLocaleLowerCase('ru-RU');root.replaceChildren();const entries=rows.flatMap(row=>(row.history||[])).sort((a,b)=>b.time.localeCompare(a.time)).filter(entry=>{const d=new Date(entry.time),local=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');return(!dateFilter||local===dateFilter)&&(!search||entry.purchase.toLocaleLowerCase('ru-RU').includes(search));});document.querySelector('#history-empty').hidden=entries.length>0;entries.forEach(entry=>{const item=document.createElement('tr'),d=new Date(entry.time),values=[d.toLocaleDateString('ru-RU'),d.toLocaleTimeString('ru-RU'),entry.author,entry.purchase,entry.label,shownValue(entry.old,entry.money),shownValue(entry.new,entry.money)];values.forEach((value,i)=>{const cell=document.createElement('td');cell.textContent=value;if(i===5)cell.className='history-old';if(i===6)cell.className='history-new';item.append(cell);});root.append(item);});}
+function renderHistory(){
+  const root=document.querySelector('#history-list');
+  const template=document.querySelector('#history-entry-template');
+  const dateFilter=document.querySelector('#history-date').value;
+  const search=document.querySelector('#history-search').value.trim().toLocaleLowerCase('ru-RU');
+  const entries=rows.flatMap(row=>row.history||[]).sort((a,b)=>b.time.localeCompare(a.time)).filter(entry=>{
+    const date=new Date(entry.time);
+    const local=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+    return (!dateFilter||local===dateFilter)&&(!search||entry.purchase.toLocaleLowerCase('ru-RU').includes(search));
+  });
+  document.querySelector('#history-empty').hidden=entries.length>0;
+  root.replaceChildren();
+  for(const entry of entries){
+    const item=template.content.firstElementChild.cloneNode(true);
+    const date=new Date(entry.time);
+    const values=[date.toLocaleDateString('ru-RU'),date.toLocaleTimeString('ru-RU'),entry.author,entry.purchase,entry.label,shownValue(entry.old,entry.money),shownValue(entry.new,entry.money)];
+    item.querySelectorAll('[data-history-value]').forEach((cell,index)=>{cell.textContent=values[index];});
+    root.append(item);
+  }
+}
 function isEmptyPurchase(row){
   return columns.every(([key])=>!row[key])&&monthKeys.every(key=>!row[key])&&!row.amount&&!row.need;
 }
