@@ -11,7 +11,56 @@
   }));
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-<script src="script.js" defer></script></head><body><main class="container"><header><p class="eyebrow">Планирование закупок</p><h1>Сетевой график закупок на 2027 год</h1><p class="intro">Введите сведения в ячейки. Изменения сохраняются автоматически.</p><div class="mode-controls"><span id="current-mode">Режим не выбран</span><button id="switch-mode" type="button" hidden>Переключить режим</button></div></header><nav class="tabs" aria-label="Разделы приложения"><button type="button" id="tab-schedule" aria-controls="schedule-panel" aria-pressed="true">График закупок</button><button type="button" id="tab-history" aria-controls="history-panel" aria-pressed="false">История изменений</button><button type="button" id="tab-budget" aria-controls="budget-panel" aria-pressed="false">Исполнение бюджета</button></nav><section id="schedule-panel" class="panel"><button id="export-excel" type="button">Экспорт в Excel</button><div class="section-heading"><div><h2>Закупки</h2><p class="intro">План и факт по месяцам 2027 года; суммы указаны в тенге без НДС.</p></div><div class="total"><span>Общая сумма без НДС</span><strong id="total">0,00 ₸</strong><small>По суммам закупок предыдущей версии</small></div></div><p id="message" class="message" role="alert"></p><section class="schedule-section"><h3>Первоочередные закупки</h3><div id="priority-table"></div></section><section class="schedule-section"><h3>Непервоочередные закупки</h3><div id="regular-table"></div></section></section><section id="history-panel" class="panel history-panel" aria-labelledby="history-title" hidden><h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2><div class="history-filters"><label>Дата <input id="history-date" type="date"></label><label>Название закупки <input id="history-search" type="search"></label></div><p id="history-empty" hidden>Изменений не найдено.</p><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Дата</th><th>Время</th><th>Автор</th><th>Закупка</th><th>Поле</th><th>Было</th><th>Стало</th></tr></thead><tbody id="history-list"></tbody></table></div></section><section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
+<script src="script.js" defer></script></head><body>
+<main class="container">
+  <header class="mx-3 mb-5! sm:mx-4 sm:mb-6! lg:mx-6 lg:flex lg:items-start lg:justify-between lg:gap-8">
+    <div>
+      <p class="eyebrow">Планирование закупок</p>
+      <h1>Сетевой график закупок на 2027 год</h1>
+      <p class="intro">Введите сведения в ячейки. Изменения сохраняются автоматически.</p>
+    </div>
+    <div class="mode-controls flex-col! items-start! sm:flex-row! sm:items-center! lg:shrink-0 lg:justify-end">
+      <span id="current-mode">Режим не выбран</span>
+      <button id="switch-mode" class="w-full! sm:w-auto! focus-visible:outline-[#087b73]!" type="button" hidden>Переключить режим</button>
+    </div>
+  </header>
+  <nav class="tabs mx-3 grid! grid-cols-1 sm:mx-4 sm:grid-cols-3 md:gap-3! lg:mx-6 lg:max-w-3xl [&_button:focus-visible]:outline-[#087b73]!" aria-label="Разделы приложения">
+    <button type="button" id="tab-schedule" aria-controls="schedule-panel" aria-pressed="true">График закупок</button>
+    <button type="button" id="tab-history" aria-controls="history-panel" aria-pressed="false">История изменений</button>
+    <button type="button" id="tab-budget" aria-controls="budget-panel" aria-pressed="false">Исполнение бюджета</button>
+  </nav>
+  <section id="schedule-panel" class="panel [&_button:focus-visible]:outline-[#087b73]!">
+    <div class="section-heading mx-3! grid! gap-3! sm:mx-4! sm:grid-cols-[minmax(0,1fr)_auto] lg:mx-6! lg:items-center!">
+      <div>
+        <h2>Закупки</h2>
+        <p class="intro mb-0!">План и факт по месяцам 2027 года; суммы указаны в тенге без НДС.</p>
+      </div>
+      <div class="grid gap-3 lg:grid-flow-col lg:items-center lg:gap-5">
+        <div class="total text-left! sm:text-right!">
+          <span>Общая сумма без НДС</span>
+          <strong id="total">0,00 ₸</strong>
+          <small>По суммам закупок предыдущей версии</small>
+        </div>
+        <button id="export-excel" class="m-0! w-full! lg:w-auto!" type="button">Экспорт в Excel</button>
+      </div>
+    </div>
+    <p id="message" class="message" role="alert"></p>
+    <section class="schedule-section">
+      <div class="mx-3 mb-4 grid gap-2 sm:mx-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:mx-6">
+        <h3 class="m-0!">Первоочередные закупки</h3>
+        <button id="add-priority" class="add-purchase w-full! sm:w-auto!" type="button" disabled>+ Добавить закупку</button>
+      </div>
+      <div id="priority-table"></div>
+    </section>
+    <section class="schedule-section">
+      <div class="mx-3 mb-4 grid gap-2 sm:mx-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:mx-6">
+        <h3 class="m-0!">Непервоочередные закупки</h3>
+        <button id="add-regular" class="add-purchase w-full! sm:w-auto!" type="button" disabled>+ Добавить закупку</button>
+      </div>
+      <div id="regular-table"></div>
+    </section>
+  </section>
+  <section id="history-panel" class="panel history-panel" aria-labelledby="history-title" hidden><h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2><div class="history-filters"><label>Дата <input id="history-date" type="date"></label><label>Название закупки <input id="history-search" type="search"></label></div><p id="history-empty" hidden>Изменений не найдено.</p><div class="history-table-wrap"><table class="history-table"><thead><tr><th>Дата</th><th>Время</th><th>Автор</th><th>Закупка</th><th>Поле</th><th>Было</th><th>Стало</th></tr></thead><tbody id="history-list"></tbody></table></div></section><section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
   <h2 id="budget-title">Исполнение бюджета за 2027 год</h2>
   <p class="intro">Оба раздела закупок. Суммы в тенге без НДС.</p>
   <form id="budget-filters" class="budget-filters" aria-label="Фильтры исполнения бюджета" autocomplete="off">
@@ -63,4 +112,4 @@
       </table>
     </div>
   </section>
-</section></main><footer class="intro" style="padding:16px 12px;border-top:1px solid #dde6e7;font-size:.85rem">Сетевой график закупок — 2027. Суммы указаны в тенге без НДС</footer><dialog id="mode-dialog" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><p>Просмотр доступен без кода. Для редактирования нужен код доступа.</p><div class="mode-actions"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="access-code">Код доступа</label><input id="access-code" type="password" inputmode="numeric" autocomplete="off"><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button type="submit">Войти</button></form><p class="mode-note">Защита демонстрационная и не предотвращает обход проверки.</p></dialog></body></html>
+</section></main><footer class="intro" style="padding:16px 12px;border-top:1px solid #dde6e7;font-size:.85rem">Сетевой график закупок — 2027. Суммы указаны в тенге без НДС</footer><dialog id="mode-dialog" class="[&_button:focus-visible]:outline-[#087b73]!" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><p>Просмотр доступен без кода. Для редактирования нужен код доступа.</p><div class="mode-actions grid! grid-cols-1 sm:grid-cols-2 [&_button]:w-full!"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="access-code">Код доступа</label><input id="access-code" type="password" inputmode="numeric" autocomplete="off"><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button type="submit">Войти</button></form><p class="mode-note">Защита демонстрационная и не предотвращает обход проверки.</p></dialog></body></html>

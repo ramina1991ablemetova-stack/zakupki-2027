@@ -499,8 +499,7 @@ function renderBudgetMonths(monthly){
 
 try{rows=readSavedRows();}catch{readable=false;message.textContent='Не удалось прочитать сохранённые данные. Сохранение отключено, чтобы не перезаписать их.';}
 addEmptyRows();updateTotal();Object.keys(sections).forEach(section=>{
-  const container=document.querySelector(`#${section}-table`);
-  const button=document.createElement('button');button.type='button';button.className='add-purchase';button.textContent='+ Добавить закупку';
+  const button=document.querySelector(`#add-${section}`);
   button.disabled=mode!=='edit';button.addEventListener('click',async()=>{
     if(mode!=='edit')return;
     try{
@@ -509,7 +508,7 @@ addEmptyRows();updateTotal();Object.keys(sections).forEach(section=>{
       updateInputMessage();
     }catch{showSaveError();}
   });
-  container.before(button);renderSection(section);
+  renderSection(section);
 });
 renderHistory();
 document.querySelector('#history-date').addEventListener('input',renderHistory);document.querySelector('#history-search').addEventListener('input',renderHistory);
