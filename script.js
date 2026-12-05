@@ -54,8 +54,8 @@ let mode='view',author='';
 const localRows=new Set();
 const drafts=new Map();
 const inputVersions=new WeakMap();
-const conflictList=document.createElement('div');
-message.after(conflictList);
+const draftNotices=document.createElement('div');
+message.after(draftNotices);
 function parseMoney(value,signed=false){const v=value.trim().replace(/\s*₸$/,'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.');if(!(signed?/^-?\d+(?:\.\d{1,2})?$/:/^\d+(?:\.\d{1,2})?$/).test(v))return null;const neg=v.startsWith('-'),[whole,fraction='']=(neg?v.slice(1):v).split('.');const n=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));return neg?-n:n;}
 function formatMoney(value){const n=BigInt(value),neg=n<0n,a=neg?-n:n;return `${neg?'-':''}${(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')},${(a%100n).toString().padStart(2,'0')}`;}
 function amount(row,key){return typeof row[key]==='string'&&/^-?\d+$/.test(row[key])?BigInt(row[key]):0n;}
@@ -144,18 +144,22 @@ function syncSavedRows(saved){
   if(!document.querySelector('#budget-panel').hidden)renderBudget();
 }
 
-function renderConflicts(){
-  conflictList.replaceChildren();
+function renderDraftNotices(){
+  draftNotices.replaceChildren();
   for(const draft of drafts.values()){
-    if(!draft.conflict)continue;
+    if(!draft.conflict&&!draft.failed)continue;
     const entry=document.createElement('div');
     const notice=document.createElement('p');
     notice.setAttribute('role','alert');
-    notice.textContent=`Другая вкладка изменила поле «${draft.label}». Сохранено: ${shownValue(draft.expected,draft.money)}. Ваш ввод остался в поле.`;
+    if(draft.failed){
+      notice.textContent=`Не удалось сохранить поле «${draft.label}». Ваш ввод остался в поле. Можно повторить сохранение.`;
+    }else{
+      notice.textContent=`Другая вкладка изменила поле «${draft.label}». Сохранено: ${shownValue(draft.expected,draft.money)}. Ваш ввод остался в поле.`;
+    }
     const apply=document.createElement('button');
     apply.type='button';
-    apply.textContent='Сохранить мой вариант';
-    apply.disabled=mode!=='edit'||draft.saving;
+    apply.textContent=draft.failed?'Повторить сохранение':'Сохранить мой вариант';
+    apply.disabled=mode!=='edit'||draft.saving||draft.invalid;
     apply.addEventListener('click',()=>{
       if(mode!=='edit'||draft.invalid||draft.saving)return;
       saveDraft(draft,{value:draft.value,editor:author});
@@ -170,19 +174,19 @@ function renderConflicts(){
         const saved=readSavedRows();
         drafts.delete(draftKey(draft.id,draft.key));
         syncSavedRows(saved);
-        renderConflicts();
+        renderDraftNotices();
         updateInputMessage();
       }catch{showSaveError();}
     });
     entry.append(notice,apply,discard);
-    conflictList.append(entry);
+    draftNotices.append(entry);
   }
 }
 
 async function saveDraft(draft,edit=draft.queue.shift()){
   draft.saving=true;
-  const resolving=draft.conflict;
-  if(resolving)renderConflicts();
+  const hadNotice=draft.conflict||draft.failed;
+  if(hadNotice)renderDraftNotices();
   const token=draftKey(draft.id,draft.key);
   let committed=false;
   try{
@@ -222,6 +226,7 @@ async function saveDraft(draft,edit=draft.queue.shift()){
       committed=true;
       return true;
     });
+    draft.failed=false;
     if(committed){
       const version=fieldVersion(saved.find(row=>row.id===draft.id)??{},draft.key);
       Object.assign(draft,version,{conflict:false});
@@ -234,11 +239,10 @@ async function saveDraft(draft,edit=draft.queue.shift()){
   }catch{
     committed=false;
     draft.queue.length=0;
-    if(!draft.conflict&&!draft.invalid)drafts.delete(token);
-    showSaveError();
+    draft.failed=true;
   }finally{
     draft.saving=false;
-    if(resolving||draft.conflict)renderConflicts();
+    if(hadNotice||draft.conflict||draft.failed)renderDraftNotices();
   }
   if(committed&&draft.queue.length)saveDraft(draft);
 }
@@ -268,12 +272,14 @@ function makeInput(row,key,label,section,money=false){
     const draft=drafts.get(token)??{id,key,label,section,money,queue:[],...inputVersions.get(input)};
     draft.raw=input.value;
     const value=money?(draft.raw.trim()?parseMoney(draft.raw,key==='deviation')?.toString():''):draft.raw;
+    const wasInvalid=draft.invalid;
     draft.invalid=value===undefined;
     draft.value=value;
     if(draft.invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
     drafts.set(token,draft);
     updateInputMessage();
-    if(!draft.invalid&&!draft.conflict){
+    if((draft.conflict||draft.failed)&&draft.invalid!==wasInvalid)renderDraftNotices();
+    if(!draft.invalid&&!draft.conflict&&!draft.failed){
       draft.queue.push({value,editor:author});
       if(!draft.saving)saveDraft(draft);
     }
@@ -517,7 +523,7 @@ tabs.forEach(button=>button.addEventListener('click',()=>{
   if(button.id==='tab-budget')renderBudget();
 }));
 const modeDialog=document.querySelector('#mode-dialog'),accessForm=document.querySelector('#access-form'),accessCode=document.querySelector('#access-code'),accessError=document.querySelector('#access-error'),switchButton=document.querySelector('#switch-mode');
-function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});renderConflicts();accessCode.value='';accessError.textContent='';modeDialog.close();}
+function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});renderDraftNotices();accessCode.value='';accessError.textContent='';modeDialog.close();}
 function openModeDialog(){accessForm.hidden=true;accessCode.value='';accessError.textContent='';modeDialog.showModal();}
 document.querySelector('#view-mode').addEventListener('click',()=>setMode('view'));
 document.querySelector('#edit-mode').addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';accessCode.focus();});
