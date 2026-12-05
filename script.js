@@ -22,29 +22,60 @@ function zipFiles(files){
 function makeWorkbook(saved){
   const esc=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const text=(s,style=2)=>`<c s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(s)}</t></is></c>`;
-  const money=(s,banded=false)=>{const style=banded?7:1;if(s===undefined||s==='')return `<c s="${style}"/>`;const n=BigInt(s),negative=n<0n,a=negative?-n:n;return `<c s="${style}"><v>${negative?'-':''}${a/100n}.${(a%100n).toString().padStart(2,'0')}</v></c>`;};
+  const numericCell=(value,style,places)=>{
+    if(value===undefined||value==='')return `<c s="${style}"/>`;
+    const number=BigInt(value);
+    const absolute=number<0n?-number:number;
+    const scale=10n**BigInt(places);
+    const decimals=(absolute%scale).toString().padStart(places,'0');
+    return `<c s="${style}"><v>${number<0n?'-':''}${absolute/scale}.${decimals}</v></c>`;
+  };
+  const money=(value,banded)=>numericCell(value,banded?7:1,2);
   const col=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
-  const merges=['A1:AG1',...columns.map((_,i)=>`${col(i)}2:${col(i)}3`)];
+  const monthHeadings=['План','Факт','Отклонение, ₸','Отклонение, %'];
+  const columnCount=columns.length+months.length*monthHeadings.length;
+  const lastColumn=col(columnCount-1);
+  const mergedRow=(title,style)=>[text(title,style),...Array(columnCount-1).fill(text('',style))];
+  const merges=[`A1:${lastColumn}1`,...columns.map((_,i)=>`${col(i)}2:${col(i)}3`)];
   const header=columns.map(([,label])=>text(label,3));
-  months.forEach((m,i)=>{const start=columns.length+i*2;header.push(text(m,3),text('',3));merges.push(`${col(start)}2:${col(start+1)}2`);});
-  const lines=[[text('Сетевой график закупок — 2027',5),...Array(32).fill(text('',5))],header,columns.map(()=>text('',3)).concat(months.flatMap(()=>[text('План',6),text('Факт',6)]))],heights=[48,36,24];
+  months.forEach((month,i)=>{
+    const start=columns.length+i*monthHeadings.length;
+    header.push(text(month,3),...Array(monthHeadings.length-1).fill(text('',3)));
+    merges.push(`${col(start)}2:${col(start+monthHeadings.length-1)}2`);
+  });
+  const subheader=columns.map(()=>text('',3)).concat(months.flatMap(()=>monthHeadings.map(label=>text(label,6))));
+  const lines=[mergedRow('Сетевой график закупок — 2027',5),header,subheader],heights=[48,36,24];
   for(const [section,title] of Object.entries(sections)){
-    const rowNumber=lines.length+1,categoryStyle=section==='priority'?4:6;lines.push([text(title,categoryStyle),...Array(32).fill(text('',categoryStyle))]);heights.push(26);merges.push(`A${rowNumber}:AG${rowNumber}`);
+    const rowNumber=lines.length+1,categoryStyle=section==='priority'?4:6;
+    lines.push(mergedRow(title,categoryStyle));heights.push(26);merges.push(`A${rowNumber}:${lastColumn}${rowNumber}`);
     saved.filter(row=>(row.section||'priority')===section).forEach((row,index)=>{
       const banded=index%2===1;
-      lines.push(columns.map(([key])=>key==='contractAmount'||key==='deviation'?money(row[key],banded):text(row[key]||'',banded?8:2)).concat(monthKeys.map(key=>money(row[key],banded))));
+      const percentStyle=banded?10:9;
+      const cells=columns.map(([key])=>key==='contractAmount'||key==='deviation'?money(row[key],banded):text(row[key]||'',banded?8:2));
+      months.forEach((_,month)=>{
+        const planKey=`plan${month}`,factKey=`fact${month}`;
+        const difference=calculated(row,`diff${month}`);
+        const deviation=percentHundredths(difference,amount(row,planKey));
+        // Excel percentage cells store a fraction, so 25.00% is stored as 0.2500.
+        cells.push(money(row[planKey],banded),money(row[factKey],banded),money(difference,banded),
+          deviation===null?text('—',percentStyle):numericCell(deviation,percentStyle,4));
+      });
+      lines.push(cells);
       const widths=[28,20,24,24,22,22,20,20,20];
       const wrapped=columns.reduce((max,[key],i)=>Math.max(max,String(row[key]||'').split(/\r\n|\r|\n/).reduce((sum,part)=>sum+Math.max(1,Math.ceil([...part].length/(widths[i]-2))),0)),1);
       heights.push(Math.min(409,Math.max(24,wrapped*16+8)));
     });
   }
-  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="3" topLeftCell="C4" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="C1" sqref="C1"/><selection pane="bottomLeft" activeCell="A4" sqref="A4"/><selection pane="bottomRight" activeCell="C4" sqref="C4"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="24" customWidth="1"/><col min="5" max="6" width="22" customWidth="1"/><col min="7" max="9" width="20" customWidth="1"/><col min="10" max="33" width="19" customWidth="1"/></cols><sheetData>${lines.map((cells,i)=>`<row r="${i+1}" ht="${heights[i]}" customHeight="1">${cells.join('')}</row>`).join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells></worksheet>`;
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="3" topLeftCell="C4" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="C1" sqref="C1"/><selection pane="bottomLeft" activeCell="A4" sqref="A4"/><selection pane="bottomRight" activeCell="C4" sqref="C4"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="24" customWidth="1"/><col min="5" max="6" width="22" customWidth="1"/><col min="7" max="9" width="20" customWidth="1"/><col min="10" max="${columnCount}" width="19" customWidth="1"/></cols><sheetData>${lines.map((cells,i)=>`<row r="${i+1}" ht="${heights[i]}" customHeight="1">${cells.join('')}</row>`).join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells></worksheet>`;
+  const percentageStyles=[0,6].map(fillId=>
+    `<xf numFmtId="165" fontId="0" fillId="${fillId}" borderId="1" xfId="0" applyNumberFormat="1" applyFill="${fillId?1:0}" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="right" wrapText="1"/></xf>`
+  ).join('');
   return zipFiles({
     '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
     '_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
     'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="График 2027" sheetId="1" r:id="rId1"/></sheets></workbook>',
     'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
-    'xl/styles.xml':"<?xml version=\"1.0\" encoding=\"UTF-8\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00 &quot;₸&quot;\"/></numFmts><fonts count=\"4\"><font><sz val=\"11\"/><color rgb=\"FF182B3A\"/><name val=\"Arial\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Arial\"/></font><font><b/><sz val=\"20\"/><color rgb=\"FF064C50\"/><name val=\"Arial\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FF12383A\"/><name val=\"Arial\"/></font></fonts><fills count=\"7\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF087B73\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF005C57\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFD9F2EF\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFA5E3DC\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0F8F7\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border/><border><left style=\"thin\"><color rgb=\"FF75B8B4\"/></left><right style=\"thin\"><color rgb=\"FF75B8B4\"/></right><top style=\"thin\"><color rgb=\"FF75B8B4\"/></top><bottom style=\"thin\"><color rgb=\"FF75B8B4\"/></bottom></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"9\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" horizontal=\"right\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"5\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"164\" fontId=\"0\" fillId=\"6\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" horizontal=\"right\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"6\" borderId=\"1\" xfId=\"0\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf></cellXfs></styleSheet>",
+    'xl/styles.xml':"<?xml version=\"1.0\" encoding=\"UTF-8\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00 &quot;₸&quot;\"/><numFmt numFmtId=\"165\" formatCode=\"+0.00 %;-0.00 %;0.00 %\"/></numFmts><fonts count=\"4\"><font><sz val=\"11\"/><color rgb=\"FF182B3A\"/><name val=\"Arial\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Arial\"/></font><font><b/><sz val=\"20\"/><color rgb=\"FF064C50\"/><name val=\"Arial\"/></font><font><b/><sz val=\"11\"/><color rgb=\"FF12383A\"/><name val=\"Arial\"/></font></fonts><fills count=\"7\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF087B73\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF005C57\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFD9F2EF\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFA5E3DC\"/><bgColor indexed=\"64\"/></patternFill></fill><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFF0F8F7\"/><bgColor indexed=\"64\"/></patternFill></fill></fills><borders count=\"2\"><border/><border><left style=\"thin\"><color rgb=\"FF75B8B4\"/></left><right style=\"thin\"><color rgb=\"FF75B8B4\"/></right><top style=\"thin\"><color rgb=\"FF75B8B4\"/></top><bottom style=\"thin\"><color rgb=\"FF75B8B4\"/></bottom></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"11\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" horizontal=\"right\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment horizontal=\"center\" vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"1\" fillId=\"3\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"2\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"3\" fillId=\"5\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf><xf numFmtId=\"164\" fontId=\"0\" fillId=\"6\" borderId=\"1\" xfId=\"0\" applyNumberFormat=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" horizontal=\"right\" wrapText=\"1\"/></xf><xf numFmtId=\"0\" fontId=\"0\" fillId=\"6\" borderId=\"1\" xfId=\"0\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"><alignment vertical=\"center\" wrapText=\"1\"/></xf>"+percentageStyles+"</cellXfs></styleSheet>",
     'xl/worksheets/sheet1.xml':sheet
   });
 }
@@ -60,7 +91,19 @@ function parseMoney(value,signed=false){const v=value.trim().replace(/\s*₸$/,'
 function formatMoney(value){const n=BigInt(value),neg=n<0n,a=neg?-n:n;return `${neg?'-':''}${(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')},${(a%100n).toString().padStart(2,'0')}`;}
 function amount(row,key){return typeof row[key]==='string'&&/^-?\d+$/.test(row[key])?BigInt(row[key]):0n;}
 function calculated(row,key){if(key.startsWith('diff')){const i=key.slice(4);return amount(row,'fact'+i)-amount(row,'plan'+i);}const plan=months.reduce((sum,_,i)=>sum+amount(row,'plan'+i),0n),fact=months.reduce((sum,_,i)=>sum+amount(row,'fact'+i),0n);if(key==='totalPlan')return plan;if(key==='totalFact')return fact;return row.contractAmount?amount(row,'contractAmount')-fact:null;}
-function percent(numerator,denominator){if(denominator<=0n)return '—';const negative=numerator<0n,n=negative?-numerator:numerator,rounded=(n*10000n+denominator/2n)/denominator;return `${rounded===0n?'':negative?'-':'+'}${rounded/100n},${(rounded%100n).toString().padStart(2,'0')} %`;}
+function percentHundredths(numerator,denominator){
+  if(denominator<=0n)return null;
+  const absolute=numerator<0n?-numerator:numerator;
+  const rounded=(absolute*10000n+denominator/2n)/denominator;
+  return numerator<0n?-rounded:rounded;
+}
+function percent(numerator,denominator){
+  const rounded=percentHundredths(numerator,denominator);
+  if(rounded===null)return '—';
+  const absolute=rounded<0n?-rounded:rounded;
+  const sign=rounded===0n?'':rounded<0n?'-':'+';
+  return `${sign}${absolute/100n},${(absolute%100n).toString().padStart(2,'0')} %`;
+}
 function showPercent(el,numerator,denominator,indicate=false){el.textContent=percent(numerator,denominator);el.classList.remove('deviation-orange','deviation-red');el.removeAttribute('title');if(indicate&&denominator>0n){const magnitude=numerator<0n?-numerator:numerator;if(magnitude*5n>=denominator){el.classList.add('deviation-red');const warning=document.createElement('span');warning.className='percent-warning';warning.textContent='Отклонение 20 % и более';el.append(warning);}else if(magnitude*10n>=denominator)el.classList.add('deviation-orange');}}
 function newRowId(){
   return Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
