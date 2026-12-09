@@ -7,6 +7,17 @@
       @layer theme, base, components, utilities;
       @import "tailwindcss/theme.css" layer(theme);
       @import "tailwindcss/utilities.css" layer(utilities);
+
+      @keyframes reminder-pulse {
+        0%, 42% {
+          background-color: #fff4f4;
+          border-color: #e6bcbc;
+        }
+        21%, 63% {
+          background-color: #fbdede;
+          border-color: #d08b8b;
+        }
+      }
     `
   }));
 </script>
@@ -17,6 +28,13 @@
     <div>
       <p class="eyebrow">Планирование закупок</p>
       <h1>Сетевой график закупок на 2027 год</h1>
+      <section aria-labelledby="greeting-heading" class="mb-3 flex max-w-xl items-start gap-2.5 rounded-lg border border-[#bacfd0] bg-[#e8f1f1] px-3 py-2.5 sm:px-4 motion-safe:animate-[reminder-pulse_60s_ease-in-out]">
+        <span aria-hidden="true" class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-current text-sm leading-none font-bold text-[#496568]">!</span>
+        <div class="min-w-0">
+          <h2 id="greeting-heading" class="m-0! text-base! leading-snug font-semibold"><span id="greeting"></span> · Важно при заполнении</h2>
+          <p id="work-reminder" class="mt-1! mb-0 text-base leading-snug"></p>
+        </div>
+      </section>
       <p class="intro">Введите сведения в ячейки. Изменения сохраняются автоматически.</p>
     </div>
     <div class="mode-controls flex-col! items-start! sm:flex-row! sm:items-center! lg:shrink-0 lg:justify-end">

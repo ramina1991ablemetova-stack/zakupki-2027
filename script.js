@@ -1,4 +1,33 @@
 'use strict';
+
+// Показывает приветствие по местному времени и случайное рабочее напоминание.
+function showGreeting() {
+  const hour = new Date().getHours();
+  let greeting;
+
+  if (hour < 12) {
+    greeting = 'Доброе утро';
+  } else if (hour < 18) {
+    greeting = 'Добрый день';
+  } else {
+    greeting = 'Добрый вечер';
+  }
+
+  const reminders = [
+    'Внимательно проверяйте суммы договоров и корректность заполнения данных.',
+    'Указывайте суммы без НДС.',
+    'Сверяйте плановые и фактические показатели.',
+    'Контролируйте остаток по договору перед внесением оплаты.',
+    'Проверяйте соответствие данных сетевого графика утверждённому бюджету.'
+  ];
+  const reminderIndex = Math.floor(Math.random() * reminders.length);
+
+  document.querySelector('#greeting').textContent = greeting;
+  document.querySelector('#work-reminder').textContent = reminders[reminderIndex];
+}
+
+showGreeting();
+
 const storageKey='procurement-schedule-v1';
 const columns=[['name','Наименование закупки'],['contractNumber','Номер договора'],['supplier','Поставщик / примечание'],['owner','Ответственный'],['contractAmount','Сумма договора, ₸ без НДС'],['deviation','Отклонение от суммы договора, ₸'],['material','Материал SAP'],['category','Вид затрат'],['status','Статус закупки']];
 const sections={priority:'Первоочередные закупки',regular:'Непервоочередные закупки'};
