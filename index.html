@@ -65,18 +65,28 @@
     </div>
     <p id="message" class="message" role="alert"></p>
     <section class="schedule-section">
-      <div class="mx-3 mb-4 grid gap-2 sm:mx-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:mx-6">
+      <div class="mx-3 mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:mx-4 lg:mx-6">
         <h3 class="m-0!">Первоочередные закупки</h3>
-        <button id="add-priority" class="add-purchase w-full! sm:w-auto!" type="button" disabled>+ Добавить закупку</button>
+        <button id="toggle-priority" class="secondary w-auto!" type="button" aria-controls="priority-content" aria-expanded="true">Свернуть</button>
       </div>
-      <div id="priority-table"></div>
+      <div id="priority-content">
+        <div class="mx-3 mb-4 flex sm:mx-4 sm:justify-end lg:mx-6">
+          <button id="add-priority" class="add-purchase w-full! sm:w-auto!" type="button" disabled>+ Добавить закупку</button>
+        </div>
+        <div id="priority-table"></div>
+      </div>
     </section>
     <section class="schedule-section">
-      <div class="mx-3 mb-4 grid gap-2 sm:mx-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center lg:mx-6">
+      <div class="mx-3 mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:mx-4 lg:mx-6">
         <h3 class="m-0!">Непервоочередные закупки</h3>
-        <button id="add-regular" class="add-purchase w-full! sm:w-auto!" type="button" disabled>+ Добавить закупку</button>
+        <button id="toggle-regular" class="secondary w-auto!" type="button" aria-controls="regular-content" aria-expanded="true">Свернуть</button>
       </div>
-      <div id="regular-table"></div>
+      <div id="regular-content">
+        <div class="mx-3 mb-4 flex sm:mx-4 sm:justify-end lg:mx-6">
+          <button id="add-regular" class="add-purchase w-full! sm:w-auto!" type="button" disabled>+ Добавить закупку</button>
+        </div>
+        <div id="regular-table"></div>
+      </div>
     </section>
     <template id="purchase-card-template">
       <article class="purchase-card">

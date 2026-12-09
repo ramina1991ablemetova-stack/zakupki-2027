@@ -755,6 +755,26 @@ function renderBudgetMonths(monthly){
   }
 }
 
+// Сворачивает или разворачивает раздел, к которому относится нажатая кнопка.
+function togglePurchaseSection(event) {
+  const button = event.currentTarget;
+  const content = document.getElementById(button.getAttribute('aria-controls'));
+
+  if (content.hidden) {
+    content.hidden = false;
+    button.textContent = 'Свернуть';
+    button.setAttribute('aria-expanded', 'true');
+  } else {
+    content.hidden = true;
+    button.textContent = 'Развернуть';
+    button.setAttribute('aria-expanded', 'false');
+  }
+}
+
+for (const buttonId of ['toggle-priority', 'toggle-regular']) {
+  document.getElementById(buttonId).addEventListener("click", togglePurchaseSection);
+}
+
 try{rows=readSavedRows();}catch{readable=false;message.textContent='Не удалось прочитать сохранённые данные. Сохранение отключено, чтобы не перезаписать их.';}
 addEmptyRows();updateTotal();Object.keys(sections).forEach(section=>{
   const button=document.querySelector(`#add-${section}`);
