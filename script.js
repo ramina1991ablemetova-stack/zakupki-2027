@@ -1,5 +1,14 @@
 'use strict';
 
+const reminders = [
+  'Внимательно проверяйте суммы договоров и корректность заполнения данных.',
+  'Указывайте суммы без НДС.',
+  'Сверяйте плановые и фактические показатели.',
+  'Контролируйте остаток по договору перед внесением оплаты.',
+  'Проверяйте соответствие данных сетевого графика утверждённому бюджету.'
+];
+let tipIndex = 0;
+
 // Показывает приветствие по местному времени и случайное рабочее напоминание.
 function showGreeting() {
   const hour = new Date().getHours();
@@ -13,19 +22,22 @@ function showGreeting() {
     greeting = 'Добрый вечер';
   }
 
-  const reminders = [
-    'Внимательно проверяйте суммы договоров и корректность заполнения данных.',
-    'Указывайте суммы без НДС.',
-    'Сверяйте плановые и фактические показатели.',
-    'Контролируйте остаток по договору перед внесением оплаты.',
-    'Проверяйте соответствие данных сетевого графика утверждённому бюджету.'
-  ];
-  const reminderIndex = Math.floor(Math.random() * reminders.length);
+  tipIndex = Math.floor(Math.random() * reminders.length);
 
   document.querySelector('#greeting').textContent = greeting;
-  document.querySelector('#work-reminder').textContent = reminders[reminderIndex];
+  document.querySelector('#work-reminder').textContent = reminders[tipIndex];
 }
 
+// Показывает следующий совет и возвращается к первому после последнего.
+function showNextTip() {
+  tipIndex += 1;
+  if (tipIndex >= reminders.length) {
+    tipIndex = 0;
+  }
+  document.querySelector('#work-reminder').textContent = reminders[tipIndex];
+}
+
+document.querySelector('#next-tip').addEventListener("click", showNextTip);
 showGreeting();
 
 const storageKey='procurement-schedule-v1';
