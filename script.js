@@ -31,9 +31,23 @@ function makeWorkbook(saved){
     return `<c s="${style}"><v>${number<0n?'-':''}${absolute/scale}.${decimals}</v></c>`;
   };
   const money=(value,banded)=>numericCell(value,banded?7:1,2);
+  const percentage=(numerator,denominator,banded)=>{
+    const style=banded?10:9;
+    const rounded=percentHundredths(numerator,denominator);
+    // Excel percentage cells store a fraction, so 25.00% is stored as 0.2500.
+    return rounded===null?text('—',style):numericCell(rounded,style,4);
+  };
+  const annualCells=({totalPlan,totalFact,balance,contractAmount},banded)=>[
+    money(totalPlan,banded),
+    money(totalFact,banded),
+    balance===null?text('—',banded?7:1):money(balance,banded),
+    percentage(totalFact,contractAmount,banded)
+  ];
   const col=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
   const monthHeadings=['План','Факт','Отклонение, ₸','Отклонение, %'];
-  const columnCount=columns.length+months.length*monthHeadings.length;
+  const annualHeadings=['Итого план','Итого факт','Остаток по договору','Освоение договора, %'];
+  const monthlyColumnCount=columns.length+months.length*monthHeadings.length;
+  const columnCount=monthlyColumnCount+annualHeadings.length;
   const lastColumn=col(columnCount-1);
   const mergedRow=(title,style)=>[text(title,style),...Array(columnCount-1).fill(text('',style))];
   const merges=[`A1:${lastColumn}1`,...columns.map((_,i)=>`${col(i)}2:${col(i)}3`)];
@@ -43,30 +57,49 @@ function makeWorkbook(saved){
     header.push(text(month,3),...Array(monthHeadings.length-1).fill(text('',3)));
     merges.push(`${col(start)}2:${col(start+monthHeadings.length-1)}2`);
   });
-  const subheader=columns.map(()=>text('',3)).concat(months.flatMap(()=>monthHeadings.map(label=>text(label,6))));
-  const lines=[mergedRow('Сетевой график закупок — 2027',5),header,subheader],heights=[48,36,24];
+  header.push(text('Итого за 2027 год',3),...Array(annualHeadings.length-1).fill(text('',3)));
+  merges.push(`${col(monthlyColumnCount)}2:${lastColumn}2`);
+  const subheader=columns.map(()=>text('',3)).concat(
+    months.flatMap(()=>monthHeadings.map(label=>text(label,6))),annualHeadings.map(label=>text(label,6))
+  );
+  const lines=[mergedRow('Сетевой график закупок — 2027',5),header,subheader],heights=[48,36,32];
   for(const [section,title] of Object.entries(sections)){
     const rowNumber=lines.length+1,categoryStyle=section==='priority'?4:6;
     lines.push(mergedRow(title,categoryStyle));heights.push(26);merges.push(`A${rowNumber}:${lastColumn}${rowNumber}`);
-    saved.filter(row=>(row.section||'priority')===section).forEach((row,index)=>{
+    const purchases=saved.filter(row=>(row.section||'priority')===section);
+    purchases.forEach((row,index)=>{
       const banded=index%2===1;
-      const percentStyle=banded?10:9;
       const cells=columns.map(([key])=>key==='contractAmount'||key==='deviation'?money(row[key],banded):text(row[key]||'',banded?8:2));
       months.forEach((_,month)=>{
         const planKey=`plan${month}`,factKey=`fact${month}`;
         const difference=calculated(row,`diff${month}`);
-        const deviation=percentHundredths(difference,amount(row,planKey));
-        // Excel percentage cells store a fraction, so 25.00% is stored as 0.2500.
         cells.push(money(row[planKey],banded),money(row[factKey],banded),money(difference,banded),
-          deviation===null?text('—',percentStyle):numericCell(deviation,percentStyle,4));
+          percentage(difference,amount(row,planKey),banded));
       });
+      cells.push(...annualCells({
+        totalPlan:calculated(row,'totalPlan'),
+        totalFact:calculated(row,'totalFact'),
+        balance:calculated(row,'balance'),
+        contractAmount:amount(row,'contractAmount')
+      },banded));
       lines.push(cells);
       const widths=[28,20,24,24,22,22,20,20,20];
       const wrapped=columns.reduce((max,[key],i)=>Math.max(max,String(row[key]||'').split(/\r\n|\r|\n/).reduce((sum,part)=>sum+Math.max(1,Math.ceil([...part].length/(widths[i]-2))),0)),1);
       heights.push(Math.min(409,Math.max(24,wrapped*16+8)));
     });
+    const totals=summarizeSection(purchases);
+    const sectionCells=columns.map(([key],index)=>{
+      if(index===0)return text('Итого по разделу',6);
+      if(key==='contractAmount'||key==='deviation')return money(totals[key],true);
+      return text('',8);
+    });
+    for(const {plan,fact,difference} of totals.months){
+      sectionCells.push(money(plan,true),money(fact,true),money(difference,true),percentage(difference,plan,true));
+    }
+    lines.push(sectionCells.concat(annualCells(totals,true)));
+    heights.push(26);
   }
-  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="3" topLeftCell="C4" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="C1" sqref="C1"/><selection pane="bottomLeft" activeCell="A4" sqref="A4"/><selection pane="bottomRight" activeCell="C4" sqref="C4"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="24" customWidth="1"/><col min="5" max="6" width="22" customWidth="1"/><col min="7" max="9" width="20" customWidth="1"/><col min="10" max="${columnCount}" width="19" customWidth="1"/></cols><sheetData>${lines.map((cells,i)=>`<row r="${i+1}" ht="${heights[i]}" customHeight="1">${cells.join('')}</row>`).join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells></worksheet>`;
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="3" topLeftCell="C4" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="C1" sqref="C1"/><selection pane="bottomLeft" activeCell="A4" sqref="A4"/><selection pane="bottomRight" activeCell="C4" sqref="C4"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="20" customWidth="1"/><col min="3" max="4" width="24" customWidth="1"/><col min="5" max="6" width="22" customWidth="1"/><col min="7" max="9" width="20" customWidth="1"/><col min="10" max="${monthlyColumnCount}" width="19" customWidth="1"/><col min="${monthlyColumnCount+1}" max="${columnCount}" width="24" customWidth="1"/></cols><sheetData>${lines.map((cells,i)=>`<row r="${i+1}" ht="${heights[i]}" customHeight="1">${cells.join('')}</row>`).join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(ref=>`<mergeCell ref="${ref}"/>`).join('')}</mergeCells></worksheet>`;
   const percentageStyles=[0,6].map(fillId=>
     `<xf numFmtId="165" fontId="0" fillId="${fillId}" borderId="1" xfId="0" applyNumberFormat="1" applyFill="${fillId?1:0}" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="right" wrapText="1"/></xf>`
   ).join('');
@@ -91,6 +124,25 @@ function parseMoney(value,signed=false){const v=value.trim().replace(/\s*₸$/,'
 function formatMoney(value){const n=BigInt(value),neg=n<0n,a=neg?-n:n;return `${neg?'-':''}${(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')},${(a%100n).toString().padStart(2,'0')}`;}
 function amount(row,key){return typeof row[key]==='string'&&/^-?\d+$/.test(row[key])?BigInt(row[key]):0n;}
 function calculated(row,key){if(key.startsWith('diff')){const i=key.slice(4);return amount(row,'fact'+i)-amount(row,'plan'+i);}const plan=months.reduce((sum,_,i)=>sum+amount(row,'plan'+i),0n),fact=months.reduce((sum,_,i)=>sum+amount(row,'fact'+i),0n);if(key==='totalPlan')return plan;if(key==='totalFact')return fact;return row.contractAmount?amount(row,'contractAmount')-fact:null;}
+function summarizeSection(list){
+  const sumAmount=key=>list.reduce((sum,row)=>sum+amount(row,key),0n);
+  const monthly=months.map((_,index)=>{
+    const plan=sumAmount(`plan${index}`),fact=sumAmount(`fact${index}`);
+    return {plan,fact,difference:fact-plan};
+  });
+  const balance=list.reduce((sum,row)=>{
+    const value=calculated(row,'balance');
+    return value===null?sum:(sum??0n)+value;
+  },null);
+  return {
+    contractAmount:sumAmount('contractAmount'),
+    deviation:sumAmount('deviation'),
+    months:monthly,
+    totalPlan:monthly.reduce((sum,month)=>sum+month.plan,0n),
+    totalFact:monthly.reduce((sum,month)=>sum+month.fact,0n),
+    balance
+  };
+}
 function percentHundredths(numerator,denominator){
   if(denominator<=0n)return null;
   const absolute=numerator<0n?-numerator:numerator;
@@ -422,11 +474,26 @@ function refresh(section){
     showPercent(card.querySelector('[data-utilization]'),calculated(row,'totalFact'),amount(row,'contractAmount'));
   }
   const grid=root.querySelector('.summary-grid');if(!grid)return;grid.replaceChildren();
-  const entries=[['contractAmount','Сумма договоров'],['deviation','Отклонение от суммы договора'],...months.flatMap((month,i)=>[[`plan${i}`,`${month}: план`],[`fact${i}`,`${month}: факт`],[`diff${i}`,`${month}: отклонение`]]),['totalPlan','Итого план'],['totalFact','Итого факт'],['balance','Остаток по договорам']];
-  entries.forEach(([key,label])=>{let sum=0n,present=false;list.forEach(row=>{const n=key.startsWith('diff')||['totalPlan','totalFact','balance'].includes(key)?calculated(row,key):amount(row,key);if(n!==null){sum+=n;present=true;}});const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');name.textContent=label;value.textContent=present?formatMoney(sum)+' ₸':'—';item.append(name,value);grid.append(item);});
+  const totals=summarizeSection(list);
+  const entries=[
+    ['Сумма договоров',totals.contractAmount],['Отклонение от суммы договора',totals.deviation],
+    ...months.flatMap((month,i)=>[
+      [`${month}: план`,totals.months[i].plan],[`${month}: факт`,totals.months[i].fact],[`${month}: отклонение`,totals.months[i].difference]
+    ]),
+    ['Итого план',totals.totalPlan],['Итого факт',totals.totalFact],['Остаток по договорам',totals.balance]
+  ];
+  for(const [label,amount] of entries){
+    const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');
+    name.textContent=label;
+    value.textContent=amount===null?'—':formatMoney(amount)+' ₸';
+    item.append(name,value);grid.append(item);
+  }
   function addPercent(label,numerator,denominator,indicate=false){const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');name.textContent=label;showPercent(value,numerator,denominator,indicate);item.append(name,value);grid.append(item);}
-  months.forEach((month,i)=>{const plan=list.reduce((sum,row)=>sum+amount(row,'plan'+i),0n),fact=list.reduce((sum,row)=>sum+amount(row,'fact'+i),0n);addPercent(`${month}: отклонение, %`,fact-plan,plan,true);});
-  addPercent('Освоение договоров, %',list.reduce((sum,row)=>sum+calculated(row,'totalFact'),0n),list.reduce((sum,row)=>sum+amount(row,'contractAmount'),0n));
+  months.forEach((month,i)=>{
+    const {plan,difference}=totals.months[i];
+    addPercent(`${month}: отклонение, %`,difference,plan,true);
+  });
+  addPercent('Освоение договоров, %',totals.totalFact,totals.contractAmount);
 }
 function readSavedRows(){
   const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
