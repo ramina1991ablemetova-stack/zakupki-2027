@@ -34,10 +34,12 @@ const sections={priority:'Первоочередные закупки',regular:'
 const months=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const monthKeys=months.flatMap((_,i)=>[`plan${i}`,`fact${i}`]);
 const message=document.querySelector('#message');
-// XLSX is a ZIP archive; store its small XML files without compression for offline use.
+// Упаковывает XML-файлы книги XLSX в ZIP-архив без сжатия.
 function zipFiles(files){
   const encoder=new TextEncoder(),parts=[],central=[];let offset=0;
+  // Заполняет буфер заданного размера через DataView.
   function bytes(size,write){const a=new Uint8Array(size);write(new DataView(a.buffer));return a;}
+  // Вычисляет контрольную сумму CRC-32 для массива байтов.
   function crc32(data){let crc=0xffffffff;for(const b of data){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
   for(const [name,content] of Object.entries(files)){
     const n=encoder.encode(name),data=encoder.encode(content),crc=crc32(data);
@@ -48,9 +50,13 @@ function zipFiles(files){
   const size=central.reduce((sum,p)=>sum+p.length,0),end=bytes(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,Object.keys(files).length,true);v.setUint16(10,Object.keys(files).length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);});
   return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
+// Формирует книгу Excel из сохранённых закупок.
 function makeWorkbook(saved){
+  // Удаляет недопустимые символы и экранирует текст для XML.
   const esc=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  // Создаёт XML-разметку текстовой ячейки Excel.
   const text=(s,style=2)=>`<c s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(s)}</t></is></c>`;
+  // Создаёт числовую ячейку Excel с заданным числом десятичных знаков.
   const numericCell=(value,style,places)=>{
     if(value===undefined||value==='')return `<c s="${style}"/>`;
     const number=BigInt(value);
@@ -59,25 +65,30 @@ function makeWorkbook(saved){
     const decimals=(absolute%scale).toString().padStart(places,'0');
     return `<c s="${style}"><v>${number<0n?'-':''}${absolute/scale}.${decimals}</v></c>`;
   };
+  // Создаёт денежную ячейку Excel из суммы в тиынах.
   const money=(value,banded)=>numericCell(value,banded?7:1,2);
+  // Создаёт процентную ячейку Excel, записывая процент как долю единицы.
   const percentage=(numerator,denominator,banded)=>{
     const style=banded?10:9;
     const rounded=percentHundredths(numerator,denominator);
     // Excel percentage cells store a fraction, so 25.00% is stored as 0.2500.
     return rounded===null?text('—',style):numericCell(rounded,style,4);
   };
+  // Формирует ячейки годовых итогов и освоения договора.
   const annualCells=({totalPlan,totalFact,balance,contractAmount},banded)=>[
     money(totalPlan,banded),
     money(totalFact,banded),
     balance===null?text('—',banded?7:1):money(balance,banded),
     percentage(totalFact,contractAmount,banded)
   ];
+  // Преобразует индекс столбца в буквенное обозначение Excel.
   const col=n=>{let s='';for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
   const monthHeadings=['План','Факт','Отклонение, ₸','Отклонение, %'];
   const annualHeadings=['Итого план','Итого факт','Остаток по договору','Освоение договора, %'];
   const monthlyColumnCount=columns.length+months.length*monthHeadings.length;
   const columnCount=monthlyColumnCount+annualHeadings.length;
   const lastColumn=col(columnCount-1);
+  // Создаёт строку Excel с заголовком и пустыми ячейками для объединения.
   const mergedRow=(title,style)=>[text(title,style),...Array(columnCount-1).fill(text('',style))];
   const merges=[`A1:${lastColumn}1`,...columns.map((_,i)=>`${col(i)}2:${col(i)}3`)];
   const header=columns.map(([,label])=>text(label,3));
@@ -149,11 +160,17 @@ const drafts=new Map();
 const inputVersions=new WeakMap();
 const draftNotices=document.createElement('div');
 message.after(draftNotices);
+// Проверяет денежный ввод и переводит сумму в целые тиыны.
 function parseMoney(value,signed=false){const v=value.trim().replace(/\s*₸$/,'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.');if(!(signed?/^-?\d+(?:\.\d{1,2})?$/:/^\d+(?:\.\d{1,2})?$/).test(v))return null;const neg=v.startsWith('-'),[whole,fraction='']=(neg?v.slice(1):v).split('.');const n=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));return neg?-n:n;}
+// Форматирует сумму из тиынов в тенге с двумя знаками после запятой.
 function formatMoney(value){const n=BigInt(value),neg=n<0n,a=neg?-n:n;return `${neg?'-':''}${(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')},${(a%100n).toString().padStart(2,'0')}`;}
+// Возвращает сумму из поля в тиынах или ноль для пустого или некорректного поля.
 function amount(row,key){return typeof row[key]==='string'&&/^-?\d+$/.test(row[key])?BigInt(row[key]):0n;}
+// Вычисляет месячное отклонение, годовой итог или остаток по договору.
 function calculated(row,key){if(key.startsWith('diff')){const i=key.slice(4);return amount(row,'fact'+i)-amount(row,'plan'+i);}const plan=months.reduce((sum,_,i)=>sum+amount(row,'plan'+i),0n),fact=months.reduce((sum,_,i)=>sum+amount(row,'fact'+i),0n);if(key==='totalPlan')return plan;if(key==='totalFact')return fact;return row.contractAmount?amount(row,'contractAmount')-fact:null;}
+// Собирает помесячные и годовые итоги по закупкам раздела.
 function summarizeSection(list){
+  // Суммирует значения указанного денежного поля по всем закупкам раздела.
   const sumAmount=key=>list.reduce((sum,row)=>sum+amount(row,key),0n);
   const monthly=months.map((_,index)=>{
     const plan=sumAmount(`plan${index}`),fact=sumAmount(`fact${index}`);
@@ -172,12 +189,14 @@ function summarizeSection(list){
     balance
   };
 }
+// Вычисляет отношение в сотых долях процента с округлением.
 function percentHundredths(numerator,denominator){
   if(denominator<=0n)return null;
   const absolute=numerator<0n?-numerator:numerator;
   const rounded=(absolute*10000n+denominator/2n)/denominator;
   return numerator<0n?-rounded:rounded;
 }
+// Форматирует процент со знаком и двумя знаками после запятой.
 function percent(numerator,denominator){
   const rounded=percentHundredths(numerator,denominator);
   if(rounded===null)return '—';
@@ -185,10 +204,13 @@ function percent(numerator,denominator){
   const sign=rounded===0n?'':rounded<0n?'-':'+';
   return `${sign}${absolute/100n},${(absolute%100n).toString().padStart(2,'0')} %`;
 }
+// Выводит процент и при необходимости подсвечивает отклонение.
 function showPercent(el,numerator,denominator,indicate=false){el.textContent=percent(numerator,denominator);el.classList.remove('deviation-orange','deviation-red');el.removeAttribute('title');if(indicate&&denominator>0n){const magnitude=numerator<0n?-numerator:numerator;if(magnitude*5n>=denominator){el.classList.add('deviation-red');const warning=document.createElement('span');warning.className='percent-warning';warning.textContent='Отклонение 20 % и более';el.append(warning);}else if(magnitude*10n>=denominator)el.classList.add('deviation-orange');}}
+// Создаёт случайный идентификатор закупки.
 function newRowId(){
   return Array.from(crypto.getRandomValues(new Uint32Array(4)),part=>part.toString(16).padStart(8,'0')).join('');
 }
+// Сохраняет изменения закупок под блокировкой от одновременной записи из других вкладок.
 async function writeRows(change){
   return navigator.locks.request(storageKey,()=>{
     if(!readable)throw new Error('Storage is unreadable');
@@ -197,17 +219,23 @@ async function writeRows(change){
     return saved;
   });
 }
+// Показывает сообщение об ошибке сохранения.
 function showSaveError(){
   message.textContent='Не удалось сохранить изменения. Измените ячейку ещё раз, чтобы повторить сохранение.';
 }
+// Обновляет подсказку о некорректном вводе денежных сумм.
 function updateInputMessage(){
   if(readable)message.textContent=[...drafts.values()].some(draft=>draft.invalid)
     ?'Введите сумму с не более чем двумя знаками после запятой. План, факт и сумма договора не могут быть отрицательными.'
     :'';
 }
+// Готовит значение поля к показу в истории и уведомлениях.
 function shownValue(value,money){return value===''?'Пусто':money?formatMoney(value)+' ₸':value;}
+// Формирует строку с автором, временем и прежним значением поля.
 function historyInfo(entry){return `Автор: ${entry.author}; дата и время: ${new Date(entry.time).toLocaleString('ru-RU')}; прежнее значение: ${shownValue(entry.old,entry.money)}`;}
+// Подсвечивает поле, если в истории есть запись о его изменении.
 function updateMarker(wrapper,row,key){const input=wrapper.querySelector('input');input.classList.toggle('changed-cell',(row.history||[]).some(item=>item.key===key));}
+// Показывает историю изменений с учётом фильтров по дате и названию закупки.
 function renderHistory(){
   const root=document.querySelector('#history-list');
   const template=document.querySelector('#history-entry-template');
@@ -228,9 +256,11 @@ function renderHistory(){
     root.append(item);
   }
 }
+// Определяет, все ли поля закупки пусты.
 function isEmptyPurchase(row){
   return columns.every(([key])=>!row[key])&&monthKeys.every(key=>!row[key])&&!row.amount&&!row.need;
 }
+// Добавляет пустую строку в каждый раздел, где её ещё нет.
 function addEmptyRows(){
   for(const section of Object.keys(sections)){
     if(rows.some(row=>row.section===section&&isEmptyPurchase(row)))continue;
@@ -239,12 +269,18 @@ function addEmptyRows(){
     rows.push({id,section});
   }
 }
+// Обновляет общую сумму по закупкам предыдущей версии.
 function updateTotal(){const sum=rows.reduce((n,row)=>n+(typeof row.amount==='string'&&/^\d+$/.test(row.amount)?BigInt(row.amount):0n),0n);document.querySelector('#total').textContent=`${formatMoney(sum)} ₸`;}
+// Формирует ключ черновика из идентификатора закупки и имени поля.
 function draftKey(id,key){return `${id}:${key}`;}
+// Возвращает значение поля или пустую строку, если значение отсутствует.
 function fieldValue(row,key){return row[key]??'';}
+// Находит идентификатор последнего изменения поля.
 function fieldRevision(row,key){return row.history?.findLast(entry=>entry.key===key)?.editId;}
+// Возвращает текущее значение поля и идентификатор его последнего изменения.
 function fieldVersion(row,key){return {expected:fieldValue(row,key),revision:fieldRevision(row,key)};}
 
+// Обновляет график и связанные вкладки по сохранённым закупкам, сохраняя локальные черновики.
 function syncSavedRows(saved){
   const previous=rows;
   const savedIds=new Set(saved.map(row=>row.id));
@@ -287,6 +323,7 @@ function syncSavedRows(saved){
   if(!document.querySelector('#budget-panel').hidden)renderBudget();
 }
 
+// Показывает уведомления о конфликтах и ошибках сохранения черновиков.
 function renderDraftNotices(){
   draftNotices.replaceChildren();
   for(const draft of drafts.values()){
@@ -326,6 +363,7 @@ function renderDraftNotices(){
   }
 }
 
+// Сохраняет черновик поля и записывает изменение в историю, если версия поля совпадает.
 async function saveDraft(draft,edit=draft.queue.shift()){
   draft.saving=true;
   const hadNotice=draft.conflict||draft.failed;
@@ -389,6 +427,7 @@ async function saveDraft(draft,edit=draft.queue.shift()){
   }
   if(committed&&draft.queue.length)saveDraft(draft);
 }
+// Создаёт подписанное поле закупки с проверкой ввода и сохранением изменений.
 function makeInput(row,key,label,section,money=false){
   const {id}=row;
   const token=draftKey(id,key);
@@ -442,6 +481,7 @@ function makeInput(row,key,label,section,money=false){
   });
   return wrapper;
 }
+// Строит карточки закупок выбранного раздела.
 function renderSection(section){
   const root=document.querySelector(`#${section}-table`);root.replaceChildren();
   const template=document.querySelector('#purchase-card-template');
@@ -482,6 +522,7 @@ function renderSection(section){
   });
   const summary=document.createElement('div');summary.className='section-totals';summary.innerHTML='<h4>Итого по разделу</h4><div class="summary-grid"></div>';root.append(summary);refresh(section);
 }
+// Обновляет расчётные показатели карточек и сводку раздела.
 function refresh(section){
   const root=document.querySelector(`#${section}-table`),list=rows.filter(row=>row.section===section);
   for(const card of root.querySelectorAll('.purchase-card')){
@@ -517,6 +558,7 @@ function refresh(section){
     value.textContent=amount===null?'—':formatMoney(amount)+' ₸';
     item.append(name,value);grid.append(item);
   }
+  // Добавляет процентный показатель с подписью в сводку раздела.
   function addPercent(label,numerator,denominator,indicate=false){const item=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');name.textContent=label;showPercent(value,numerator,denominator,indicate);item.append(name,value);grid.append(item);}
   months.forEach((month,i)=>{
     const {plan,difference}=totals.months[i];
@@ -524,6 +566,7 @@ function refresh(section){
   });
   addPercent('Освоение договоров, %',totals.totalFact,totals.contractAmount);
 }
+// Читает и проверяет закупки из localStorage, заполняя отсутствующие служебные поля.
 function readSavedRows(){
   const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
   if(!Array.isArray(saved)||!saved.every(row=>
@@ -555,6 +598,7 @@ months.forEach((month,index)=>{
 });
 budgetFilters.reset();
 
+// Проверяет выбранный период и обновляет сводку бюджета.
 function updateBudgetPeriod(){
   const start=Number(budgetStart.value),end=Number(budgetEnd.value);
   const invalid=start>end;
@@ -576,6 +620,7 @@ document.querySelector('#budget-reset').addEventListener('click',()=>{
   updateBudgetPeriod();
 });
 
+// Показывает исполнение бюджета по сохранённым закупкам с учётом фильтров.
 function renderBudget(){
   const summary=document.querySelector('#budget-summary');
   const monthlySection=document.querySelector('#budget-monthly');
@@ -626,6 +671,7 @@ function renderBudget(){
   deviationsSection.hidden=false;
 }
 
+// Выводит отклонения по закупкам в порядке убывания абсолютной величины.
 function renderBudgetDeviations(purchases){
   const body=document.querySelector('#budget-deviation-rows');
   const entries=Object.keys(sections).flatMap(section=>purchases.filter(row=>row.section===section))
@@ -655,6 +701,7 @@ function renderBudgetDeviations(purchases){
   }
 }
 
+// Строит диаграмму и таблицу плана и факта по месяцам.
 function renderBudgetMonths(monthly){
   const chart=document.querySelector('#budget-chart');
   const body=document.querySelector('#budget-month-rows');
@@ -721,7 +768,9 @@ tabs.forEach(button=>button.addEventListener('click',()=>{
   if(button.id==='tab-budget')renderBudget();
 }));
 const modeDialog=document.querySelector('#mode-dialog'),accessForm=document.querySelector('#access-form'),accessCode=document.querySelector('#access-code'),accessError=document.querySelector('#access-error'),switchButton=document.querySelector('#switch-mode');
+// Переключает режим работы и обновляет доступность полей и кнопок.
 function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});renderDraftNotices();accessCode.value='';accessError.textContent='';modeDialog.close();}
+// Открывает диалог выбора режима и очищает данные предыдущего ввода.
 function openModeDialog(){accessForm.hidden=true;accessCode.value='';accessError.textContent='';modeDialog.showModal();}
 document.querySelector('#view-mode').addEventListener('click',()=>setMode('view'));
 document.querySelector('#edit-mode').addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';accessCode.focus();});
