@@ -237,7 +237,7 @@ function showSaveError(){
 }
 // Обновляет подсказку о некорректном вводе денежных сумм.
 function updateInputMessage(){
-  if(readable)message.textContent=[...drafts.values()].some(draft=>draft.invalid)
+  if(readable)message.textContent=[...drafts.values()].some(draft=>draft.money&&draft.invalid)
     ?'Введите сумму с не более чем двумя знаками после запятой. План, факт и сумма договора не могут быть отрицательными.'
     :'';
 }
@@ -309,11 +309,14 @@ function syncSavedRows(saved){
       if(!root.contains(active)||!active.dataset.field){renderSection(section);continue;}
       const id=active.closest('.purchase-card').dataset.purchaseId;
       const {field}=active.dataset;
-      const {selectionStart,selectionEnd}=active;
+      const {value,selectionStart,selectionEnd,selectionDirection}=active;
       renderSection(section);
       const next=[...root.querySelectorAll('.purchase-card')].find(card=>card.dataset.purchaseId===id)?.querySelector(`input[data-field="${field}"]`);
-      next?.focus({preventScroll:true});
-      next?.setSelectionRange(selectionStart,selectionEnd);
+      if(next){
+        next.focus({preventScroll:true});
+        if(field==='name'&&next.value!==value)next.value=value;
+        next.setSelectionRange(selectionStart,selectionEnd,selectionDirection);
+      }
       continue;
     }
     cards.forEach((card,index)=>{
@@ -323,7 +326,8 @@ function syncSavedRows(saved){
         if(input!==document.activeElement&&!drafts.has(draftKey(row.id,key))){
           const value=fieldValue(row,key);
           input.value=input.inputMode==='decimal'&&value?formatMoney(value)+' ₸':value;
-          input.removeAttribute('aria-invalid');
+          const errorId=key==='name'?input.getAttribute('aria-describedby'):null;
+          updateFieldValidation(input,null,errorId?document.getElementById(errorId):null);
           inputVersions.set(input,fieldVersion(row,key));
         }
         updateMarker(input.parentElement,row,key);
@@ -439,8 +443,23 @@ async function saveDraft(draft,edit=draft.queue.shift()){
   }
   if(committed&&draft.queue.length)saveDraft(draft);
 }
+// Возвращает сообщение об ошибке для очищенного наименования.
+function purchaseNameError(name){
+  if(!name)return 'Введите наименование закупки.';
+  if([...name].length>200)return 'Наименование закупки должно содержать не более 200 символов.';
+  return '';
+}
+// Обновляет отметку об ошибке и сообщение под полем.
+function updateFieldValidation(input,draft,error){
+  if(draft?.invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
+  if(!error)return;
+  const text=draft?.error??'';
+  if(error.textContent!==text)error.textContent=text;
+  error.hidden=!text;
+  if(text)input.setAttribute('aria-describedby',error.id);else input.removeAttribute('aria-describedby');
+}
 // Создаёт подписанное поле закупки с проверкой ввода и сохранением изменений.
-function makeInput(row,key,label,section,money=false){
+function makeInput(row,key,label,section,money=false,error=null){
   const {id}=row;
   const token=draftKey(id,key);
   const wrapper=document.createElement('div');
@@ -459,17 +478,24 @@ function makeInput(row,key,label,section,money=false){
   const existing=drafts.get(token);
   if(existing){
     input.value=existing.raw;
-    if(existing.invalid)input.setAttribute('aria-invalid','true');
+    updateFieldValidation(input,existing,error);
   }
   input.addEventListener('input',()=>{
     if(mode!=='edit')return;
     const draft=drafts.get(token)??{id,key,label,section,money,queue:[],...inputVersions.get(input)};
     draft.raw=input.value;
-    const value=money?(draft.raw.trim()?parseMoney(draft.raw,key==='deviation')?.toString():''):draft.raw;
+    let value=draft.raw;
+    if(key==='name'){
+      value=value.trim();
+      draft.error=purchaseNameError(value);
+      if(draft.error)value=undefined;
+    }else if(money){
+      value=value.trim()?parseMoney(value,key==='deviation')?.toString():'';
+    }
     const wasInvalid=draft.invalid;
     draft.invalid=value===undefined;
     draft.value=value;
-    if(draft.invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
+    updateFieldValidation(input,draft,error);
     drafts.set(token,draft);
     updateInputMessage();
     if((draft.conflict||draft.failed)&&draft.invalid!==wasInvalid)renderDraftNotices();
@@ -505,12 +531,15 @@ function renderSection(section){
     columns.forEach(([key,label])=>{
       const field=card.querySelector(`[data-detail="${key}"]`);
       const caption=field.querySelector('label');
-      const wrapper=makeInput(row,key,`${label}, ${sections[section]}, закупка ${index+1}`,section,key==='contractAmount'||key==='deviation');
+      const inputId=`detail-${section}-${index}-${key}`;
+      const error=key==='name'?field.querySelector('p'):null;
+      if(error)error.id=`${inputId}-error`;
+      const wrapper=makeInput(row,key,`${label}, ${sections[section]}, закупка ${index+1}`,section,key==='contractAmount'||key==='deviation',error);
       const input=wrapper.querySelector('input');
-      input.id=`detail-${section}-${index}-${key}`;
+      input.id=inputId;
       caption.htmlFor=input.id;
       caption.textContent=label;
-      field.append(wrapper);
+      field.insertBefore(wrapper,error);
     });
     const monthGroup=card.querySelector('[data-purchase-months]');
     monthGroup.setAttribute('aria-label',`Помесячный план и факт, ${sections[section]}, закупка ${index+1}`);
