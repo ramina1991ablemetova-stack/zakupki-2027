@@ -579,7 +579,15 @@ function renderSection(section){
     });
     const totals=document.createElement('div');totals.className='row-totals';[['totalPlan','Итого план'],['totalFact','Итого факт'],['balance','Остаток по договору'],['utilization','Освоение договора, %']].forEach(([key,label])=>{const item=document.createElement('div'),span=document.createElement('span'),strong=document.createElement('strong');span.textContent=label;if(key==='utilization')strong.dataset.utilization='';else strong.dataset.calc=key;item.append(span,strong);totals.append(item);});card.append(totals);root.append(card);
   });
-  const summary=document.createElement('div');summary.className='section-totals';summary.innerHTML='<h4>Итого по разделу</h4><div class="summary-grid"></div>';root.append(summary);refresh(section);
+  const summary=document.createElement('div');
+  summary.className='section-totals';
+  const summaryTitle=document.createElement('h4');
+  summaryTitle.textContent='Итого по разделу';
+  const summaryGrid=document.createElement('div');
+  summaryGrid.className='summary-grid';
+  summary.append(summaryTitle,summaryGrid);
+  root.append(summary);
+  refresh(section);
 }
 // Обновляет расчётные показатели карточек и сводку раздела.
 function refresh(section){
