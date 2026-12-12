@@ -633,6 +633,15 @@ function refresh(section){
   });
   addPercent('Освоение договоров, %',totals.totalFact,totals.contractAmount);
 }
+// Проверяет поля записи журнала, допуская старые записи без идентификатора правки.
+function isValidHistoryEntry(entry){
+  return entry!==null&&typeof entry==='object'&&!Array.isArray(entry)&&
+    ['key','label','purchase','author','time','old','new'].every(key=>typeof entry[key]==='string')&&
+    !Number.isNaN(Date.parse(entry.time))&&
+    (entry.editId===undefined||(typeof entry.editId==='string'&&entry.editId.length>0))&&
+    typeof entry.money==='boolean'&&
+    (!entry.money||[entry.old,entry.new].every(value=>value===''||/^-?\d+$/.test(value)));
+}
 // Читает и проверяет закупки из localStorage, заполняя отсутствующие служебные поля.
 function readSavedRows(){
   const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
@@ -643,6 +652,7 @@ function readSavedRows(){
     columns.every(([key])=>row[key]===undefined||typeof row[key]==='string')&&
     ['contractAmount','deviation'].every(key=>!row[key]||/^-?\d+$/.test(row[key]))&&
     (row.amount===undefined||(typeof row.amount==='string'&&/^\d+$/.test(row.amount)))&&
+    (row.history===undefined||(Array.isArray(row.history)&&row.history.every(isValidHistoryEntry)))&&
     monthKeys.every(key=>row[key]===undefined||row[key]===''||(typeof row[key]==='string'&&/^\d+$/.test(row[key])))
   ))throw new Error('Invalid data');
   // Legacy rows retain their original storage position until a write assigns IDs.
@@ -860,10 +870,13 @@ function setMode(next){mode=next;document.querySelector('#current-mode').textCon
 // Открывает диалог выбора режима и очищает данные предыдущего ввода.
 function openModeDialog(){accessForm.hidden=true;accessError.textContent='';modeDialog.showModal();}
 const authorName=document.getElementById('author-name');
+const editModeButton=document.getElementById('edit-mode');
+editModeButton.disabled=!readable;
 document.querySelector('#view-mode').addEventListener('click',()=>setMode('view'));
-document.querySelector('#edit-mode').addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';authorName.focus();});
+editModeButton.addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';authorName.focus();});
 accessForm.addEventListener('submit',event=>{
   event.preventDefault();
+  if(!readable)return;
   const name=authorName.value.trim();
   if(!name){
     accessError.textContent='Укажите имя автора.';
