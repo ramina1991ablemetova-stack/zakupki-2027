@@ -1,26 +1,22 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Сетевой график закупок</title><link rel="stylesheet" href="styles.css">
-<script>
-  // Load Tailwind utilities without resetting the page's existing styles.
-  document.head.append(Object.assign(document.createElement('style'), {
-    type: 'text/tailwindcss',
-    textContent: `
-      @layer theme, base, components, utilities;
-      @import "tailwindcss/theme.css" layer(theme);
-      @import "tailwindcss/utilities.css" layer(utilities);
+<style type="text/tailwindcss">
+  @layer theme, base, components, utilities;
 
-      @keyframes reminder-pulse {
-        0%, 42% {
-          background-color: #fff4f4;
-          border-color: #e6bcbc;
-        }
-        21%, 63% {
-          background-color: #fbdede;
-          border-color: #d08b8b;
-        }
-      }
-    `
-  }));
-</script>
+  @keyframes reminder-pulse {
+    0%, 42% {
+      background-color: #fff4f4;
+      border-color: #e6bcbc;
+    }
+    21%, 63% {
+      background-color: #fbdede;
+      border-color: #d08b8b;
+    }
+  }
+
+  /* Импорты идут после анимации, чтобы Edge не запрашивал их как локальные файлы. */
+  @import "tailwindcss/theme.css" layer(theme);
+  @import "tailwindcss/utilities.css" layer(utilities);
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script src="script.js" defer></script></head><body>
 <main class="container">
@@ -132,7 +128,7 @@
     </template>
   </section>
   <section id="history-panel" class="panel history-panel px-3! sm:px-4! lg:px-6!" aria-labelledby="history-title" hidden>
-    <h2 id="history-title" style="font-size:1.17em;margin-top:1em;margin-bottom:1em">Журнал изменений</h2>
+    <h2 id="history-title" class="text-[1.17em]! my-[1em]!">Журнал изменений</h2>
     <div class="history-filters mb-4 grid! grid-cols-1 sm:grid-cols-2 md:gap-4! lg:max-w-3xl">
       <label class="min-w-0">Дата <input id="history-date" type="date"></label>
       <label class="min-w-0">Название закупки <input id="history-search" type="search"></label>
@@ -218,4 +214,4 @@
       </table>
     </div>
   </section>
-</section></main><footer class="intro" style="padding:16px 12px;border-top:1px solid #dde6e7;font-size:.85rem">Сетевой график закупок — 2027. Суммы указаны в тенге без НДС</footer><dialog id="mode-dialog" class="[&_button:focus-visible]:outline-[#087b73]!" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><div class="mode-actions grid! grid-cols-1 sm:grid-cols-2 [&_button]:w-full!"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button type="submit">Войти</button></form></dialog></body></html>
+</section></main><footer class="intro px-[12px] py-[16px] [border-top:1px_solid_#dde6e7] text-[0.85rem]">Сетевой график закупок — 2027. Суммы указаны в тенге без НДС</footer><dialog id="mode-dialog" class="[&_button:focus-visible]:outline-[#087b73]!" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><div class="mode-actions grid! grid-cols-1 sm:grid-cols-2 [&_button]:w-full!"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button type="submit">Войти</button></form></dialog></body></html>
