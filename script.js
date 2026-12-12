@@ -237,7 +237,7 @@ function showSaveError(){
 }
 // Обновляет подсказку о некорректном вводе денежных сумм.
 function updateInputMessage(){
-  if(readable)message.textContent=[...drafts.values()].some(draft=>draft.money&&draft.invalid)
+  if(readable)message.textContent=[...drafts.values()].some(draft=>draft.money&&draft.invalid&&!draft.error)
     ?'Введите сумму с не более чем двумя знаками после запятой. План, факт и сумма договора не могут быть отрицательными.'
     :'';
 }
@@ -314,7 +314,7 @@ function syncSavedRows(saved){
       const next=[...root.querySelectorAll('.purchase-card')].find(card=>card.dataset.purchaseId===id)?.querySelector(`input[data-field="${field}"]`);
       if(next){
         next.focus({preventScroll:true});
-        if(field==='name'&&next.value!==value)next.value=value;
+        if((field==='name'||field==='contractAmount')&&next.value!==value)next.value=value;
         next.setSelectionRange(selectionStart,selectionEnd,selectionDirection);
       }
       continue;
@@ -326,7 +326,7 @@ function syncSavedRows(saved){
         if(input!==document.activeElement&&!drafts.has(draftKey(row.id,key))){
           const value=fieldValue(row,key);
           input.value=input.inputMode==='decimal'&&value?formatMoney(value)+' ₸':value;
-          const errorId=key==='name'?input.getAttribute('aria-describedby'):null;
+          const errorId=input.getAttribute('aria-describedby');
           updateFieldValidation(input,null,errorId?document.getElementById(errorId):null);
           inputVersions.set(input,fieldVersion(row,key));
         }
@@ -449,6 +449,20 @@ function purchaseNameError(name){
   if([...name].length>200)return 'Наименование закупки должно содержать не более 200 символов.';
   return '';
 }
+// Проверяет сумму договора и возвращает целые тиыны или сообщение об ошибке.
+function validateContractAmount(raw){
+  const text=raw.trim();
+  if(!text)return {error:'Введите сумму договора.'};
+  const numberText=text.replace(/[ \u00a0\u202f]*₸$/,'');
+  const normalized=numberText.replace(/[ \u00a0\u202f]/g,'').replace(',','.');
+  if(!/^-?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d{1,2})?$/.test(numberText)||Number.isNaN(Number(normalized))){
+    return {error:'Введите сумму договора числом с не более чем двумя знаками после запятой.'};
+  }
+  const tiyn=parseMoney(normalized,true);
+  if(tiyn<=0n)return {error:'Сумма договора должна быть больше 0,00 ₸.'};
+  if(tiyn>1000000000000n)return {error:'Сумма договора не должна превышать 10 000 000 000,00 ₸.'};
+  return {value:tiyn.toString(),error:''};
+}
 // Обновляет отметку об ошибке и сообщение под полем.
 function updateFieldValidation(input,draft,error){
   if(draft?.invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
@@ -489,6 +503,10 @@ function makeInput(row,key,label,section,money=false,error=null){
       value=value.trim();
       draft.error=purchaseNameError(value);
       if(draft.error)value=undefined;
+    }else if(key==='contractAmount'){
+      const result=validateContractAmount(value);
+      draft.error=result.error;
+      value=result.value;
     }else if(money){
       value=value.trim()?parseMoney(value,key==='deviation')?.toString():'';
     }
@@ -532,7 +550,7 @@ function renderSection(section){
       const field=card.querySelector(`[data-detail="${key}"]`);
       const caption=field.querySelector('label');
       const inputId=`detail-${section}-${index}-${key}`;
-      const error=key==='name'?field.querySelector('p'):null;
+      const error=field.querySelector('[data-field-error]');
       if(error)error.id=`${inputId}-error`;
       const wrapper=makeInput(row,key,`${label}, ${sections[section]}, закупка ${index+1}`,section,key==='contractAmount'||key==='deviation',error);
       const input=wrapper.querySelector('input');
