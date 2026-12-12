@@ -846,25 +846,20 @@ tabs.forEach(button=>button.addEventListener('click',()=>{
   });
   if(button.id==='tab-budget')renderBudget();
 }));
-const modeDialog=document.querySelector('#mode-dialog'),accessForm=document.querySelector('#access-form'),accessCode=document.querySelector('#access-code'),accessError=document.querySelector('#access-error'),switchButton=document.querySelector('#switch-mode');
+const modeDialog=document.querySelector('#mode-dialog'),accessForm=document.querySelector('#access-form'),accessError=document.querySelector('#access-error'),switchButton=document.querySelector('#switch-mode');
 // Переключает режим работы и обновляет доступность полей и кнопок.
-function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});renderDraftNotices();accessCode.value='';accessError.textContent='';modeDialog.close();}
+function setMode(next){mode=next;document.querySelector('#current-mode').textContent=next==='edit'?'Режим: редактирование':'Режим: просмотр';switchButton.hidden=false;document.querySelectorAll('.purchase-card input').forEach(input=>{input.readOnly=next!=='edit';});document.querySelectorAll('.add-purchase').forEach(button=>{button.disabled=next!=='edit';});renderDraftNotices();accessError.textContent='';modeDialog.close();}
 // Открывает диалог выбора режима и очищает данные предыдущего ввода.
-function openModeDialog(){accessForm.hidden=true;accessCode.value='';accessError.textContent='';modeDialog.showModal();}
+function openModeDialog(){accessForm.hidden=true;accessError.textContent='';modeDialog.showModal();}
+const authorName=document.getElementById('author-name');
 document.querySelector('#view-mode').addEventListener('click',()=>setMode('view'));
-document.querySelector('#edit-mode').addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';accessCode.focus();});
+document.querySelector('#edit-mode').addEventListener('click',()=>{accessForm.hidden=false;accessError.textContent='';authorName.focus();});
 accessForm.addEventListener('submit',event=>{
   event.preventDefault();
-  if(accessCode.value!=='1991'){
-    accessError.textContent='Доступ запрещён';
-    accessCode.value='';
-    accessCode.focus();
-    return;
-  }
-  const name=document.querySelector('#author-name').value.trim();
+  const name=authorName.value.trim();
   if(!name){
     accessError.textContent='Укажите имя автора.';
-    document.querySelector('#author-name').focus();
+    authorName.focus();
     return;
   }
   if(!navigator.locks?.request){
