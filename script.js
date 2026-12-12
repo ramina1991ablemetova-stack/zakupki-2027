@@ -458,6 +458,10 @@ function validateContractAmount(raw){
   if(!/^-?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d{1,2})?$/.test(numberText)||Number.isNaN(Number(normalized))){
     return {error:'Введите сумму договора числом с не более чем двумя знаками после запятой.'};
   }
+  if(/\.\d$/.test(normalized)){
+    const example=`${numberText.replace('.',',')}0`;
+    return {error:`Укажите два знака после запятой, например ${example}`};
+  }
   const tiyn=parseMoney(normalized,true);
   if(tiyn<=0n)return {error:'Сумма договора должна быть больше 0,00 ₸.'};
   if(tiyn>1000000000000n)return {error:'Сумма договора не должна превышать 10 000 000 000,00 ₸.'};
