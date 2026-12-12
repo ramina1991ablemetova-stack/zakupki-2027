@@ -454,8 +454,13 @@ function validateContractAmount(raw){
   const text=raw.trim();
   if(!text)return {error:'Введите сумму договора.'};
   const numberText=text.replace(/[ \u00a0\u202f]*₸$/,'');
+  const [whole]=numberText.split(/[.,]/,1);
+  const validWhole=/^-?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)$/.test(whole);
+  if(!validWhole&&/[ \u00a0\u202f]/.test(whole)&&/^-?[\d., \u00a0\u202f]+$/.test(numberText)){
+    return {error:'Неверная группировка разрядов. Пример: 1 234,56'};
+  }
   const normalized=numberText.replace(/[ \u00a0\u202f]/g,'').replace(',','.');
-  if(!/^-?(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d{1,2})?$/.test(numberText)||Number.isNaN(Number(normalized))){
+  if(!validWhole||!/^(?:[.,]\d{1,2})?$/.test(numberText.slice(whole.length))||Number.isNaN(Number(normalized))){
     return {error:'Введите сумму договора числом с не более чем двумя знаками после запятой.'};
   }
   if(/\.\d$/.test(normalized)){
