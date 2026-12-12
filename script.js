@@ -172,8 +172,19 @@ const drafts=new Map();
 const inputVersions=new WeakMap();
 const draftNotices=document.createElement('div');
 message.after(draftNotices);
-// Проверяет денежный ввод и переводит сумму в целые тиыны.
-function parseMoney(value,signed=false){const v=value.trim().replace(/\s*₸$/,'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.');if(!(signed?/^-?\d+(?:\.\d{1,2})?$/:/^\d+(?:\.\d{1,2})?$/).test(v))return null;const neg=v.startsWith('-'),[whole,fraction='']=(neg?v.slice(1):v).split('.');const n=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));return neg?-n:n;}
+// Приводит текст денежного поля к записи с точкой без пробелов и символа тенге.
+function normalizeMoneyInput(value){
+  return value.trim().replace(/\s*₸$/,'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.');
+}
+// Проверяет нормализованную запись и переводит сумму в целые тиыны.
+function parseMoney(normalized,signed=false){
+  const pattern=signed?/^-?\d+(?:\.\d{1,2})?$/:/^\d+(?:\.\d{1,2})?$/;
+  if(!pattern.test(normalized))return null;
+  const negative=normalized.startsWith('-');
+  const [whole,fraction='']=(negative?normalized.slice(1):normalized).split('.');
+  const tiyn=BigInt(whole)*100n+BigInt(fraction.padEnd(2,'0'));
+  return negative?-tiyn:tiyn;
+}
 // Форматирует сумму из тиынов в тенге с двумя знаками после запятой.
 function formatMoney(value){const n=BigInt(value),neg=n<0n,a=neg?-n:n;return `${neg?'-':''}${(a/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ')},${(a%100n).toString().padStart(2,'0')}`;}
 // Возвращает сумму из поля в тиынах или ноль для пустого или некорректного поля.
@@ -517,7 +528,15 @@ function makeInput(row,key,label,section,money=false,error=null){
       draft.error=result.error;
       value=result.value;
     }else if(money){
-      value=value.trim()?parseMoney(value,key==='deviation')?.toString():'';
+      if(value.trim()){
+        const normalized=normalizeMoneyInput(value);
+        const numericAmount=Number(normalized);
+        value=Number.isNaN(numericAmount)||!Number.isFinite(numericAmount)
+          ?undefined
+          :parseMoney(normalized,key==='deviation')?.toString();
+      }else{
+        value='';
+      }
     }
     const wasInvalid=draft.invalid;
     draft.invalid=value===undefined;

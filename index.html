@@ -19,11 +19,11 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script src="script.js" defer></script></head><body>
-<main class="container">
+<main class="container [@media(max-width:650px)]:[padding:28px_0_48px]! [@media(max-width:650px)]:[&_button]:w-full">
   <header class="mx-3 mb-5! sm:mx-4 sm:mb-6! lg:mx-6 lg:flex lg:items-start lg:justify-between lg:gap-8">
     <div>
       <p class="eyebrow">Планирование закупок</p>
-      <h1>Сетевой график закупок на 2027 год</h1>
+      <h1 class="[font-size:clamp(1.8rem,4vw,2.6rem)]">Сетевой график закупок на 2027 год</h1>
       <section aria-labelledby="greeting-heading" class="mb-3 flex max-w-xl items-start gap-2.5 rounded-lg border border-[#bacfd0] bg-[#e8f1f1] px-3 py-2.5 sm:px-4 motion-safe:animate-[reminder-pulse_60s_ease-in-out]">
         <span aria-hidden="true" class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-current text-sm leading-none font-bold text-[#496568]">!</span>
         <div class="min-w-0">
@@ -44,7 +44,7 @@
     <button type="button" id="tab-history" aria-controls="history-panel" aria-pressed="false">История изменений</button>
     <button type="button" id="tab-budget" aria-controls="budget-panel" aria-pressed="false">Исполнение бюджета</button>
   </nav>
-  <section id="schedule-panel" class="panel [&_button:focus-visible]:outline-[#087b73]!">
+  <section id="schedule-panel" class="panel [@media(max-width:650px)]:py-[20px]! [&_:is(.row-totals,.summary-grid)]:grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] [&_button:focus-visible]:outline-[#087b73]!">
     <div class="section-heading mx-3! grid! gap-3! sm:mx-4! sm:grid-cols-[minmax(0,1fr)_auto] lg:mx-6! lg:items-center!">
       <div>
         <h2>Закупки</h2>
@@ -162,7 +162,7 @@
       </tr>
     </template>
   </section>
-  <section id="budget-panel" class="panel budget-panel" aria-labelledby="budget-title" hidden>
+  <section id="budget-panel" class="panel budget-panel [@media(max-width:480px)]:p-[16px]!" aria-labelledby="budget-title" hidden>
   <h2 id="budget-title">Исполнение бюджета за 2027 год</h2>
   <p class="intro">Оба раздела закупок. Суммы в тенге без НДС.</p>
   <form id="budget-filters" class="budget-filters grid-cols-1! sm:grid-cols-2! md:gap-4! lg:grid-cols-4!" aria-label="Фильтры исполнения бюджета" autocomplete="off">
@@ -179,7 +179,7 @@
   </form>
   <p id="budget-period-error" class="budget-period-error" role="status"></p>
   <p id="budget-status" role="status"></p>
-  <dl id="budget-summary" class="budget-summary grid-cols-2! md:gap-4! lg:grid-cols-4! [&_dd]:tabular-nums" hidden>
+  <dl id="budget-summary" class="budget-summary grid-cols-2! md:gap-4! lg:grid-cols-4! [@media(max-width:480px)]:gap-[8px]! [@media(max-width:480px)]:[&_div]:p-[10px]! [@media(max-width:480px)]:[&_dd]:[font-size:1.1rem]! [&_dd]:tabular-nums" hidden>
     <div><dt>План</dt><dd id="budget-plan"></dd></div>
     <div><dt>Факт</dt><dd id="budget-fact"></dd></div>
     <div><dt>Отклонение</dt><dd id="budget-difference"></dd></div>
@@ -214,4 +214,4 @@
       </table>
     </div>
   </section>
-</section></main><footer class="intro px-[12px] py-[16px] [border-top:1px_solid_#dde6e7] text-[0.85rem]">Сетевой график закупок — 2027. Суммы указаны в тенге без НДС</footer><dialog id="mode-dialog" class="[&_button:focus-visible]:outline-[#087b73]!" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><div class="mode-actions grid! grid-cols-1 sm:grid-cols-2 [&_button]:w-full!"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button type="submit">Войти</button></form></dialog></body></html>
+</section></main><footer class="intro px-[12px] py-[16px] [border-top:1px_solid_#dde6e7] text-[0.85rem]">Сетевой график закупок — 2027. Суммы указаны в тенге без НДС</footer><dialog id="mode-dialog" class="[&_button:focus-visible]:outline-[#087b73]!" aria-labelledby="mode-title"><h2 id="mode-title">Выберите режим</h2><div class="mode-actions grid! grid-cols-1 sm:grid-cols-2 [&_button]:w-full!"><button id="view-mode" type="button">Просмотр</button><button id="edit-mode" type="button">Редактирование</button></div><form id="access-form" hidden><label for="author-name">Имя автора</label><input id="author-name" type="text" autocomplete="name" maxlength="100"><p id="access-error" class="message" role="alert"></p><button class="[@media(max-width:650px)]:w-full" type="submit">Войти</button></form></dialog></body></html>
