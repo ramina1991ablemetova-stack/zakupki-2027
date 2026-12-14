@@ -5,6 +5,7 @@ const procurements = [
   { id: 'desk-calendars', name: 'Настольные календари', quantity: 2310, amount: 500_000_000n },
   { id: 'promotional-leaflets', name: 'Рекламные листовки', quantity: 1000, amount: 30_000_000n },
   { id: 'modems', name: 'Модемы', quantity: 500, amount: 1_465_086_500n },
+  { id: 'gift-certificates', name: 'Подарочные сертификаты', quantity: 50, amount: 250_000_000n },
 ]
 
 // Показывает заголовок и список учебных закупок.
