@@ -1,3 +1,4 @@
+import Header from './components/Header.jsx'
 import ProcurementCard from './components/ProcurementCard.jsx'
 
 // Учебные закупки с суммами в целых тиынах.
@@ -12,11 +13,7 @@ const procurements = [
 function App() {
   return (
     <main className="mx-auto max-w-[1060px] px-4 py-7 sm:px-6 sm:py-11">
-      <header className="mb-6 sm:mb-7">
-        <h1 className="text-[clamp(1.8rem,4vw,2.6rem)] leading-[1.15] font-bold">
-          График закупок 2027 на React
-        </h1>
-      </header>
+      <Header title="График закупок 2027 на React" subtitle="" />
 
       <section
         aria-labelledby="procurements-heading"
