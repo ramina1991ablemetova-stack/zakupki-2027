@@ -1,11 +1,6 @@
-const integerFormatter = new Intl.NumberFormat('ru-KZ')
+import { formatAmount } from '../formatAmount.js'
 
-// Форматирует сумму из целых тиынов в тенге.
-function formatAmount(amount) {
-  const tenge = integerFormatter.format(amount / 100n)
-  const tiyn = (amount % 100n).toString().padStart(2, '0')
-  return `${tenge},${tiyn}\u00a0₸`
-}
+const integerFormatter = new Intl.NumberFormat('ru-KZ')
 
 // Показывает наименование, количество и сумму одной закупки.
 export default function ProcurementCard({ name, quantity, amount }) {
