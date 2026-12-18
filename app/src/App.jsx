@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Header from './components/Header.jsx'
 import ProcurementCard from './components/ProcurementCard.jsx'
 
@@ -11,6 +12,8 @@ const procurements = [
 
 // Показывает заголовок и список учебных закупок.
 function App() {
+  const [isListVisible, setIsListVisible] = useState(true)
+
   return (
     <main className="mx-auto max-w-[1060px] px-4 py-7 sm:px-6 sm:py-11">
       <Header title="График закупок 2027 на React" subtitle="" />
@@ -22,13 +25,23 @@ function App() {
         <h2 id="procurements-heading" className="mb-4 text-xl font-bold">
           Учебные закупки
         </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {procurements.map(({ id, name, quantity, amount }) => (
-            <li key={id} className="h-full">
-              <ProcurementCard name={name} quantity={quantity} amount={amount} />
-            </li>
-          ))}
-        </ul>
+        <button
+          type="button"
+          aria-expanded={isListVisible}
+          onClick={() => setIsListVisible(currentVisibility => !currentVisibility)}
+          className="min-h-11 rounded-lg bg-[#075f59] px-4 py-2 font-semibold text-white hover:bg-[#064b47] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#075f59]"
+        >
+          {isListVisible ? 'Скрыть закупки' : 'Показать закупки'}
+        </button>
+        {isListVisible && (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {procurements.map(({ id, name, quantity, amount }) => (
+              <li key={id} className="h-full">
+                <ProcurementCard name={name} quantity={quantity} amount={amount} />
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </main>
   )
