@@ -24,6 +24,13 @@ function App() {
     setProcurements(currentProcurements => [...currentProcurements, newProcurement])
   }
 
+  // Удаляет закупку с выбранным идентификатором из текущего списка.
+  function removeProcurement(id) {
+    setProcurements(currentProcurements =>
+      currentProcurements.filter(procurement => procurement.id !== id),
+    )
+  }
+
   return (
     <main className="mx-auto max-w-[1060px] px-4 py-7 sm:px-6 sm:py-11">
       <Header title="График закупок 2027 на React" subtitle="" />
@@ -51,7 +58,7 @@ function App() {
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {procurements.map(({ id, name, quantity, amount }) => (
               <li key={id} className="h-full">
-                <ProcurementCard name={name} quantity={quantity} amount={amount} />
+                <ProcurementCard id={id} name={name} quantity={quantity} amount={amount} onRemove={removeProcurement} />
               </li>
             ))}
           </ul>
